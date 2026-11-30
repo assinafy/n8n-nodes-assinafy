@@ -68,6 +68,7 @@ describe('Resource Descriptions', () => {
 			const operations = getOperations(documentDescription);
 			expect(operations).toEqual([
 				'appendTags',
+				'cancel',
 				'createFromTemplate',
 				'delete',
 				'detachTag',
@@ -311,13 +312,12 @@ describe('Resource Descriptions', () => {
 	});
 
 	describe('authDescription', () => {
-		it('should cover login, two-factor, API key and password endpoints', () => {
+		it('should cover login, two-factor, API key read/revocation and password endpoints', () => {
 			const operations = getOperations(authDescription);
 			expect(operations).toEqual([
 				'changePassword',
 				'verifyMfa',
 				'confirmTotpEnrollment',
-				'createApiKey',
 				'deleteApiKey',
 				'getApiKey',
 				'linkSocialLogin',

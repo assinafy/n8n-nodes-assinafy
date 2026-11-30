@@ -67,6 +67,7 @@ export const documentDescription: INodeProperties[] = [
 				value: 'appendTags',
 				action: 'Append tags to a document',
 			},
+			{ name: 'Cancel', value: 'cancel', action: 'Cancel a document awaiting signatures' },
 			{
 				name: 'Create From Template',
 				value: 'createFromTemplate',
@@ -261,6 +262,7 @@ export const documentDescription: INodeProperties[] = [
 		displayOptions: {
 			show: showOnly([
 				'get',
+				'cancel',
 				'delete',
 				'download',
 				'downloadThumbnail',
@@ -687,6 +689,15 @@ export async function executeDocument(
 			return searchDocuments.call(this, itemIndex);
 		case 'get':
 			return wrap(await getDocument.call(this, itemIndex));
+		case 'cancel': {
+			const documentId = extractDocumentId.call(this, itemIndex);
+			return wrap(
+				await assinafyApiRequest(this, {
+					method: 'PUT',
+					path: `/documents/${documentId}/cancel`,
+				}),
+			);
+		}
 		case 'rename':
 			return wrap(await renameDocument.call(this, itemIndex));
 		case 'delete':

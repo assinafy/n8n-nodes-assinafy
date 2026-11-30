@@ -129,8 +129,8 @@ describe('Contract requests', () => {
 			{ json: { document_id: 'doc-2' } },
 		]);
 		expect(requests.map(({ options }) => options.qs)).toEqual([
-			{ page: 1, 'per-page': 100 },
-			{ page: 2, 'per-page': 100 },
+			{ page: 1, 'per-page': 50 },
+			{ page: 2, 'per-page': 50 },
 		]);
 	});
 

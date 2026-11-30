@@ -52,6 +52,17 @@ describe('document request construction', () => {
 		expect(req.url).toBe(`${BASE}/documents/doc_123`);
 	});
 
+	it('cancels a document without a request body', async () => {
+		const { ctx, requests } = makeCtx({ documentId: 'doc/id' });
+		await executeDocument.call(ctx as any, 0, 'cancel');
+		const request = lastAuth(requests);
+		expect(request).toMatchObject({
+			method: 'PUT',
+			url: `${BASE}/documents/doc%2Fid/cancel`,
+		});
+		expect(request).not.toHaveProperty('body');
+	});
+
 	it('renames a document via PATCH', async () => {
 		const { ctx, requests } = makeCtx({ documentId: 'doc_123', newName: 'signed.pdf' });
 		await executeDocument.call(ctx as any, 0, 'rename');
@@ -168,7 +179,7 @@ describe('document request construction', () => {
 		expect(httpRequestWithAuthentication).toHaveBeenLastCalledWith(
 			'assinafyApi',
 			expect.objectContaining({
-				qs: { sort: 'id', page: 2, 'per-page': 100 },
+				qs: { sort: 'id', page: 2, 'per-page': 50 },
 			}),
 		);
 	});

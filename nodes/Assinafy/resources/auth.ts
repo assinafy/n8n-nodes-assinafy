@@ -43,7 +43,6 @@ export const authDescription: INodeProperties[] = [
 				value: 'confirmTotpEnrollment',
 				action: 'Activate an authenticator app with a live code',
 			},
-			{ name: 'Create API Key', value: 'createApiKey', action: 'Generate a new API key' },
 			{ name: 'Delete API Key', value: 'deleteApiKey', action: 'Revoke the current API key' },
 			{
 				name: 'Get API Key (Masked)',
@@ -113,7 +112,7 @@ export const authDescription: INodeProperties[] = [
 		typeOptions: { password: true },
 		default: '',
 		required: true,
-		displayOptions: { show: showOnly(['login', 'createApiKey']) },
+		displayOptions: { show: showOnly(['login']) },
 	},
 
 	// social
@@ -155,7 +154,6 @@ export const authDescription: INodeProperties[] = [
 		displayOptions: {
 			show: showOnly([
 				'linkSocialLogin',
-				'createApiKey',
 				'getApiKey',
 				'deleteApiKey',
 				'changePassword',
@@ -272,8 +270,6 @@ export async function executeAuth(
 			return wrap(await socialLogin.call(this, itemIndex));
 		case 'linkSocialLogin':
 			return wrap(await linkSocialLogin.call(this, itemIndex));
-		case 'createApiKey':
-			return wrap(await createApiKey.call(this, itemIndex));
 		case 'getApiKey':
 			return wrap(await getApiKey.call(this, itemIndex));
 		case 'deleteApiKey':
@@ -401,22 +397,6 @@ async function socialLogin(this: IExecuteFunctions, itemIndex: number): Promise<
 		path: '/authentication/social-login',
 		body: { provider, token, has_accepted_terms: hasAcceptedTerms },
 		skipAuth: true,
-	});
-}
-
-async function createApiKey(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
-	const accessToken = this.getNodeParameter('accessToken', itemIndex, '') as string;
-	const password = requireNonBlank(
-		this,
-		this.getNodeParameter('authPassword', itemIndex),
-		'Password',
-		itemIndex,
-	);
-	return assinafyApiRequest<IDataObject>(this, {
-		method: 'POST',
-		path: '/users/api-keys',
-		body: { password },
-		...optionalBearer(accessToken),
 	});
 }
 

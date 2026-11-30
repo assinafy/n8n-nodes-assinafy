@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-11-30
+
+- Add **Document → Cancel** for independent documents awaiting signatures or identity review.
+- Return the requested number of list items when **Limit** exceeds the API page cap.
+- Remove API-key creation while retaining masked reads and revocation.
+- Document scheduled sends, watchers, notification history, signer capacities, envelope resend estimates and JPEG signatures as production operations.
+- Update compatible development tooling while preserving the supported n8n runtime.
+
 ## [1.12.0] - 2026-11-24
 
 - Add scheduled assignments and envelopes, with listing, cancellation and immediate sending.

@@ -56,7 +56,7 @@ For templates, **Create From Template** may initially return `uploaded` with `as
 
 For multiple documents, upload and wait for each PDF, then use **Envelope → Estimate Cost → Create** with a stable **Idempotency Key** and optional `max_total_credits` ceiling (zero is valid). Store the envelope ID, let each signer complete their documents, and download available artifacts as a ZIP. For embedded Email/WhatsApp signing, register an allowed origin, create the signer request with `embedded: true`, then **Embedded Signing → Create Session** and load its single-use iframe URL within five minutes. Biometric and certificate signers use the hosted flow. **Signer Document → Send Certified Copy** resends to the original signing contact after certification.
 
-Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. Watchers, signer capacities, delivery history, envelope resend estimates, scheduled sends and JPEG signature uploads are documented in staging and require an environment that supports them. Select **Custom** with the staging API URL; OAuth remains fixed to Production.
+Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. Use **Document → Cancel** for an independent document awaiting signatures; cancel an open envelope through **Envelope → Cancel**.
 
 ## Assinafy Trigger
 
@@ -68,7 +68,7 @@ The URL always carries a credential-derived token. **Verify Signature** also ena
 
 | Resource | Operations |
 | --- | --- |
-| Document | Append Tags, Create From Template, Delete, Detach Tag, Download Artifact, Download Page, Download Thumbnail, Estimate Cost From Template, Get, Get Activities, Get Notification History, Get Public Info, Get Signing Progress, List, List Statuses, List Tags, List Watchers, Rename, Replace Tags, Search, Send Public Token, Set Watchers, Upload, Verify, Wait Until Ready |
+| Document | Append Tags, Cancel, Create From Template, Delete, Detach Tag, Download Artifact, Download Page, Download Thumbnail, Estimate Cost From Template, Get, Get Activities, Get Notification History, Get Public Info, Get Signing Progress, List, List Statuses, List Tags, List Watchers, Rename, Replace Tags, Search, Send Public Token, Set Watchers, Upload, Verify, Wait Until Ready |
 | Envelope | Create, Estimate Cost, List, Get, Update, Delete, Cancel, Add Document, Remove Document, Get Activities, Resend Notification, Estimate Resend Cost, Download |
 | Embedded Signing | List Origins, Add Origin, Update Origin, Remove Origin, Create Session |
 | Contract | List, Get, Get Related, Set Terms, Renew, Terminate |
@@ -80,7 +80,7 @@ The URL always carries a credential-derived token. **Verify Signature** also ena
 | Field Definition | Create, List, Get, Update, Delete, Validate, Validate Multiple, List Types |
 | Signer Document | Get Current, List, Search, Sign Multiple, Decline Multiple, Download, Get Signing Theme, Download Signing Logo, Send Certified Copy, Download Certified Copy, Resend Certified Copy |
 | OAuth | Exchange Code, Refresh Token, Revoke Token, Get User Info, Get Metadata |
-| Authentication | Change Password, Complete Two-Factor Login, Confirm Authenticator Enrollment, Create API Key, Delete API Key, Get API Key (Masked), Link Social Login, List Two-Factor Methods, Login, Regenerate Recovery Codes, Remove Two-Factor Method, Request Password Reset, Reset Password, Social Login, Start Authenticator Enrollment |
+| Authentication | Change Password, Complete Two-Factor Login, Confirm Authenticator Enrollment, Delete API Key, Get API Key (Masked), Link Social Login, List Two-Factor Methods, Login, Regenerate Recovery Codes, Remove Two-Factor Method, Request Password Reset, Reset Password, Social Login, Start Authenticator Enrollment |
 | Workspace | Create, Delete, Delete Logo, Download Logo, Get, Get Account Statistics, Get Current User, Get Notification Preferences, Get Notification Policy, Get Push Preferences, Get Usage, Get Theme, Get User Statistics, List, Update, Update Notification Preferences, Update Notification Policy, Update Push Preferences, Upload Logo |
 | Webhook | Create Endpoint, Delete Endpoint, Delete Endpoint by URL, Get Endpoint, Get Endpoint Signing Secret, Get Subscription, Inactivate Subscription, List Dispatches, List Endpoints, List Event Types, Register Subscription, Retry Dispatch, Rotate Endpoint Signing Secret, Test Endpoint, Update Endpoint |
 

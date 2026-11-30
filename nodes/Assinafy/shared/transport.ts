@@ -25,8 +25,11 @@ export function getCredentialsType(ctx: AssinafyContext): string {
 		: CREDENTIALS_TYPE;
 }
 
-/** Documented maximum page size (`per-page`) accepted by the API. */
-const MAX_PER_PAGE = 100;
+/** Maximum number of records a finite node Limit may return. */
+const MAX_LIST_LIMIT = 100;
+
+/** Documented API page-size cap. */
+const API_PAGE_CAP = 50;
 
 /** Bounded retry budget for transient HTTP 429 (Too Many Requests) responses. */
 const MAX_RETRIES = 3;
@@ -217,10 +220,13 @@ export async function assinafyApiRequest<T = IDataObject>(
 /** Collect every page of a list endpoint via the X-Pagination-* headers. */
 export async function assinafyApiRequestAllItems<T = IDataObject>(
 	ctx: AssinafyContext,
-	options: Omit<AssinafyRequestOptions, 'returnBinary'> & { perPage?: number },
+	options: Omit<AssinafyRequestOptions, 'returnBinary'> & {
+		perPage?: number;
+		maxItems?: number;
+	},
 ): Promise<T[]> {
 	const baseURL = await getBaseUrl(ctx, options.skipAuth === true);
-	const perPage = clampPageSize(options.perPage ?? MAX_PER_PAGE);
+	const perPage = Math.min(clampPageSize(options.perPage ?? API_PAGE_CAP), API_PAGE_CAP);
 	const url = `${baseURL}${ensureLeadingSlash(options.path)}`;
 
 	const items: T[] = [];
@@ -262,12 +268,13 @@ export async function assinafyApiRequestAllItems<T = IDataObject>(
 			);
 		}
 		items.push(...chunk);
+		if (options.maxItems !== undefined && items.length >= options.maxItems) break;
 		// Some reverse proxies omit Assinafy's pagination headers. A full page is
 		// therefore enough evidence to probe the next page, stopping on a short or
 		// empty response.
 		const responsePageSize = readPaginationHeader(response.headers, 'x-pagination-per-page');
 		const effectivePageSize =
-			responsePageSize && responsePageSize <= perPage ? responsePageSize : Math.min(perPage, 50);
+			responsePageSize && responsePageSize <= perPage ? responsePageSize : perPage;
 		lastPage = pageCount ?? (chunk.length >= effectivePageSize ? page + 1 : page);
 		page += 1;
 		if (chunk.length === 0) break;
@@ -299,13 +306,24 @@ export async function executeListOperation(
 	}
 
 	const limit = clampPageSize(ctx.getNodeParameter('limit', itemIndex, 50) as number);
-	const response = await assinafyApiRequest<IDataObject[]>(ctx, {
+	if (limit <= API_PAGE_CAP) {
+		const response = await assinafyApiRequest<IDataObject[]>(ctx, {
+			method: 'GET',
+			path: opts.path,
+			qs: { ...(opts.qs ?? {}), 'per-page': limit },
+			skipAuth: opts.skipAuth,
+		});
+		return asArray<IDataObject>(response).map((item) => ({ json: item }));
+	}
+	const items = await assinafyApiRequestAllItems<IDataObject>(ctx, {
 		method: 'GET',
 		path: opts.path,
-		qs: { ...(opts.qs ?? {}), 'per-page': limit },
+		qs: opts.qs,
 		skipAuth: opts.skipAuth,
+		perPage: API_PAGE_CAP,
+		maxItems: limit,
 	});
-	return asArray<IDataObject>(response).map((item) => ({ json: item }));
+	return items.slice(0, limit).map((item) => ({ json: item }));
 }
 
 /**
@@ -319,7 +337,7 @@ export async function searchResource(
 	toItem: (entry: IDataObject) => INodeListSearchItems,
 ): Promise<INodeListSearchResult> {
 	const baseURL = await getBaseUrl(ctx);
-	const perPage = clampPageSize(opts.perPage ?? 50);
+	const perPage = Math.min(clampPageSize(opts.perPage ?? API_PAGE_CAP), API_PAGE_CAP);
 	const page = opts.paginationToken === undefined ? 1 : Number(opts.paginationToken);
 	if (
 		(opts.paginationToken !== undefined && !/^[1-9]\d*$/.test(opts.paginationToken)) ||
@@ -354,7 +372,7 @@ export async function searchResource(
 	}
 	const responsePageSize = readPaginationHeader(response.headers, 'x-pagination-per-page');
 	const effectivePageSize =
-		responsePageSize && responsePageSize <= perPage ? responsePageSize : Math.min(perPage, 50);
+		responsePageSize && responsePageSize <= perPage ? responsePageSize : perPage;
 	if (pageCount !== undefined ? page < pageCount : items.length >= effectivePageSize) {
 		result.paginationToken = String(page + 1);
 	}
@@ -376,8 +394,8 @@ function ensureLeadingSlash(path: string): string {
 }
 
 function clampPageSize(value: number): number {
-	if (!Number.isFinite(value)) return MAX_PER_PAGE;
-	return Math.max(1, Math.min(Math.trunc(value), MAX_PER_PAGE));
+	if (!Number.isFinite(value)) return MAX_LIST_LIMIT;
+	return Math.max(1, Math.min(Math.trunc(value), MAX_LIST_LIMIT));
 }
 
 /**

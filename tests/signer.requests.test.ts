@@ -121,7 +121,7 @@ describe('signer request construction', () => {
 				'assinafyApi',
 				expect.objectContaining({
 					method: 'GET',
-					qs: { search: 'jane@example.com', 'per-page': 100, page: 2 },
+					qs: { search: 'jane@example.com', 'per-page': 50, page: 2 },
 				}),
 			);
 		},
@@ -226,7 +226,7 @@ describe('signer request construction', () => {
 		await executeSigner.call(ctx as any, 0, 'findByEmail');
 		const req = lastAuth(requests);
 		expect(req.url).toBe(`${BASE}/accounts/acc_123/signers`);
-		expect(req.qs).toEqual({ search: 'jane@example.com', 'per-page': 100, page: 1 });
+		expect(req.qs).toEqual({ search: 'jane@example.com', 'per-page': 50, page: 1 });
 	});
 
 	it('getSelf sends the access code as a query param without auth', async () => {

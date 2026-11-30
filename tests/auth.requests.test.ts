@@ -45,16 +45,6 @@ describe('auth request construction (all unauthenticated / Bearer)', () => {
 		expect(lastPublic(requests).headers.Authorization).toBe('Bearer jwt');
 	});
 
-	it('creates an API key with a Bearer token', async () => {
-		const { ctx, requests } = makeCtx({ accessToken: 'jwt', authPassword: 'pw' });
-		await executeAuth.call(ctx as any, 0, 'createApiKey');
-		const req = lastPublic(requests);
-		expect(req.method).toBe('POST');
-		expect(req.url).toBe(`${BASE}/users/api-keys`);
-		expect(req.headers.Authorization).toBe('Bearer jwt');
-		expect(req.body).toEqual({ password: 'pw' });
-	});
-
 	it('gets the masked API key', async () => {
 		const { ctx, requests } = makeCtx({ accessToken: 'jwt' });
 		await executeAuth.call(ctx as any, 0, 'getApiKey');
@@ -129,7 +119,6 @@ describe('auth request construction (all unauthenticated / Bearer)', () => {
 		['login', { authEmail: 'user@example.com', authPassword: ' ' }],
 		['socialLogin', { provider: 'google', socialToken: ' ' }],
 		['linkSocialLogin', { provider: 'google', socialToken: ' ' }],
-		['createApiKey', { authPassword: ' ' }],
 		['changePassword', { authEmail: 'user@example.com', currentPassword: ' ', newPassword: 'new' }],
 		['changePassword', { authEmail: 'user@example.com', currentPassword: 'old', newPassword: ' ' }],
 		['resetPassword', { authEmail: 'user@example.com', newPassword: ' ' }],

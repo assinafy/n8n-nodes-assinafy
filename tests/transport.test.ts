@@ -118,7 +118,7 @@ describe('shared/transport', () => {
 			await expect(executeListOperation(ctx as any, 0, { path: '/documents' })).resolves.toEqual([
 				{ json: { id: 'doc_1' } },
 			]);
-			expect(lastAuth(requests).qs).toEqual({ page: 1, 'per-page': 100 });
+			expect(lastAuth(requests).qs).toEqual({ page: 1, 'per-page': 50 });
 		});
 
 		function requestContext(authenticatedRequest: jest.Mock) {
@@ -131,6 +131,36 @@ describe('shared/transport', () => {
 				},
 			};
 		}
+
+		it('honors a Limit above the server page cap', async () => {
+			const first = Array.from({ length: 50 }, (_, id) => ({ id }));
+			const second = Array.from({ length: 30 }, (_, id) => ({ id: id + 50 }));
+			const { ctx, httpRequestWithAuthentication } = makeCtx({ returnAll: false, limit: 80 });
+			httpRequestWithAuthentication
+				.mockResolvedValueOnce({
+					body: { data: first },
+					headers: {
+						'x-pagination-page-count': '2',
+						'x-pagination-per-page': '50',
+					},
+				})
+				.mockResolvedValueOnce({
+					body: { data: second },
+					headers: {
+						'x-pagination-page-count': '2',
+						'x-pagination-per-page': '50',
+					},
+				});
+
+			await expect(
+				executeListOperation(ctx as any, 0, { path: '/documents' }),
+			).resolves.toHaveLength(80);
+			expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
+			expect(httpRequestWithAuthentication.mock.calls[1][1].qs).toEqual({
+				page: 2,
+				'per-page': 50,
+			});
+		});
 
 		it('unwraps an authenticated response and retries a transient 429', async () => {
 			const rateLimitError = {
