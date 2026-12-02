@@ -53,7 +53,7 @@ export const scheduledSendDescription: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		description:
-			'Complete assignment or envelope creation body plus send_at (ISO 8601 or Unix seconds), one hour to 90 days ahead. Any expires_at must be at least two hours later. No charge until sending; max_total_credits is checked then. Scheduling does not accept an idempotency key.',
+			'Complete assignment or envelope creation body plus send_at (ISO 8601 or Unix seconds), one hour to 90 days ahead. Any expires_at must be at least two hours later. No charge until sending; max_total_credits is checked then. Free-plan email limits can postpone a send and set next_attempt_at. Scheduling does not accept an idempotency key.',
 		displayOptions: { show: showOnly(['scheduleAssignment', 'scheduleEnvelope']) },
 	},
 	{ ...returnAllField, displayOptions: { show: showOnly(['list']) } },

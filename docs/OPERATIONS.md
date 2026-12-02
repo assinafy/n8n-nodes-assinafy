@@ -28,7 +28,7 @@ Errors keep the API's standard shape and are surfaced by n8n as node errors:
 }
 ```
 
-The API error families are validation, unauthorized, not found, and server errors. Account deletion can additionally return the complete blocker payload below. `PendingDocuments` appears only together with `ActivePaidSubscription`, never alone.
+The API error families are validation, unauthorized, not found, and server errors. Deletion can additionally return the complete blocker payload below. `PendingDocuments` appears only together with `ActivePaidSubscription`, never alone. `SharedWorkspacePaidPlan` applies to user deletion outside this node when a shared workspace keeps a paid plan; `force` does not lift it.
 
 ```json
 {
@@ -719,12 +719,11 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       "type": "object"
     },
     "signing_features": {
-      "description": "Only with `?expand=signing_features` on `GET /v1/accounts/{accountId}`: which signing features the workspace's subscription includes now (its plan's and any granted to it), so a client offers only the identity checks and notices it can use. `DigitalCertificate` and `VerificationIdDocumentFaceMatchBasic` gate the `DigitalCertificate` and `IdDocumentFaceMatchBasic` verification methods, `WhatsappNotification` the `Whatsapp` notification method (and so the `Whatsapp` verification method), and `VerificationBypass` the `Bypass` verification method. `false` means creating an assignment, or a document from a template, with that method (or estimating its cost) answers `403`. `Embed` gates embedded signing: with `false`, the embed origins endpoints, `\"embedded\": true` on a signer and minting an embed session answer `403` with code `PlanRestricted`. `true` is not a promise: credits, the assignment's own rules (a `DigitalCertificate` signer needs a `virtual` assignment) and a change of plan still apply. Requires the `account:read` OAuth scope.",
+      "description": "Only with `?expand=signing_features` on `GET /v1/accounts/{accountId}`: which signing features the workspace's subscription includes now (its plan's and any granted to it), so a client offers only the identity checks and notices it can use. `DigitalCertificate` and `VerificationIdDocumentFaceMatchBasic` gate the `DigitalCertificate` and `IdDocumentFaceMatchBasic` verification methods, `WhatsappNotification` the `Whatsapp` notification method (and so the `Whatsapp` verification method). `false` means creating an assignment, or a document from a template, with that method (or estimating its cost) answers `403`. `Embed` gates embedded signing: with `false`, the embed origins endpoints, `\"embedded\": true` on a signer and minting an embed session answer `403` with code `PlanRestricted`. `true` is not a promise: credits, the assignment's own rules (a `DigitalCertificate` signer needs a `virtual` assignment) and a change of plan still apply. Requires the `account:read` OAuth scope.",
       "required": [
         "DigitalCertificate",
         "VerificationIdDocumentFaceMatchBasic",
         "WhatsappNotification",
-        "VerificationBypass",
         "Embed"
       ],
       "properties": {
@@ -738,10 +737,6 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
         },
         "WhatsappNotification": {
           "description": "Sending signature requests by WhatsApp.",
-          "type": "boolean"
-        },
-        "VerificationBypass": {
-          "description": "Signing without a verification code (the `Bypass` verification method).",
           "type": "boolean"
         },
         "Embed": {
@@ -2703,7 +2698,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       "type": "integer"
     },
     "subject": {
-      "description": "Who performed the action: a `User`, `Signer` or `Account` (the endpoint itself in a `webhook_test`), plus a `type` property naming it.",
+      "description": "Who performed the action: a `User`, `Signer` or `Account` (the endpoint itself in a `webhook_test`; the document itself for `document_expiring`, `document_expired` and `signature_reminder_sent`), plus a `type` property naming it.",
       "type": "object",
       "additionalProperties": true
     },
@@ -3275,7 +3270,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
 
 ```json
 {
-  "description": "One period of the document-funnel KPI series. `period` is `YYYY-MM` (monthly) or `YYYY-MM-DD` (daily); series are zero-filled, no gaps. Signature requests come with two independent breakdowns: the `signature_requests_notification_*` counters split them by the channels the signer was notified on — a signer reached on more than one channel counts once per channel, so these add up to at least `signature_requests` — while the `signature_requests_verification_*` counters split them by how the signer's identity is verified, and since each request has exactly one verification method those four always add up to `signature_requests`.",
+  "description": "One period of the document-funnel KPI series. `period` is `YYYY-MM` (monthly) or `YYYY-MM-DD` (daily); series are zero-filled, no gaps. Signature requests come with two independent breakdowns: the `signature_requests_notification_*` counters split them by the channels the signer was notified on — a signer reached on more than one channel counts once per channel, so these add up to at least `signature_requests` — while the `signature_requests_verification_*` counters split them by how the signer's identity is verified, and each request has exactly one verification method.",
   "properties": {
     "period": {
       "description": "`YYYY-MM` (monthly) or `YYYY-MM-DD` (daily).",
@@ -3298,20 +3293,12 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       "description": "Requests notified by WhatsApp.",
       "type": "integer"
     },
-    "signature_requests_notification_bypass": {
-      "description": "Requests with no notification sent (`Bypass`).",
-      "type": "integer"
-    },
     "signature_requests_verification_email": {
       "description": "Requests verified by an e-mail token.",
       "type": "integer"
     },
     "signature_requests_verification_whatsapp": {
       "description": "Requests verified by a WhatsApp token.",
-      "type": "integer"
-    },
-    "signature_requests_verification_bypass": {
-      "description": "Requests signed without token verification (`Bypass`).",
       "type": "integer"
     },
     "signature_requests_verification_digital_certificate": {
@@ -3632,6 +3619,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
     "document_ids",
     "status",
     "send_at",
+    "next_attempt_at",
     "assignment_id",
     "envelope_id",
     "failure_reason",
@@ -3672,7 +3660,16 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       ]
     },
     "send_at": {
+      "description": "When it was scheduled to go. It stays as scheduled when the send is postponed (`next_attempt_at`).",
       "type": "string",
+      "format": "date-time"
+    },
+    "next_attempt_at": {
+      "description": "Set while a `pending` send is postponed by the free plan's daily signer email limit: when it is tried again, as the limit has room for its invitations then. `null` for a send that was never held back.",
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date-time"
     },
     "assignment_id": {
@@ -3690,7 +3687,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       ]
     },
     "failure_reason": {
-      "description": "Why it was not sent, once `failed`: the refusal the create route answered then (no documents or credits left, a signer removed, the document already sent, the plan without Envelopes), that the workspace is being deleted, or that the member who scheduled it left the workspace. Written in Portuguese.",
+      "description": "Why it was not sent, once `failed`: the refusal the create route answered then (no documents or credits left, a signer removed, the document already sent, the plan without Envelopes), that the workspace is being deleted, that the member who scheduled it left the workspace, or that the free plan's daily signer email limit held it back for 7 days after `send_at`. Written in Portuguese.",
       "type": [
         "string",
         "null"
@@ -4217,7 +4214,7 @@ Creates a document from a template, mapping entries to its Signer and CopyReceiv
 - Additional Fields > Message — string — optional — message for the signing invitation.
 - Additional Fields > Tag Names — string (multiple) — optional — tag names to attach (missing tags auto-created). Each value is kept as one tag even when it contains a comma; a scalar comma-delimited expression is split.
 
-The complete request schema is `{signers:[{role_id:string,id?:string,email?:string,name?:string,whatsapp_phone_number?:string,verification_method?:string,notification_methods?:string[],step?:number}],name?:string,message?:string,expires_at?:string,editor_fields?:[{field_id:string,value:any}],tags?:string[]}`. Each row needs a Role ID and either a Signer ID or a valid email. `step: 0` is omitted; an explicit nonzero step is forwarded for API validation. Methods are sent only when present. The API resolves each role and validates signing steps, notification compatibility and [digital-certificate requirements](#verification-notification-and-digital-certificate-rules) before creating the assignment or charging. Editor fields are filled before signature; only placed Signer fields make the assignment `collect`. CopyReceiver roles ignore signing methods and steps. Invalid role IDs, contact data, signing configurations or missing required Editor fields return `400`; unavailable plan features or resources are enforced by the API.
+The complete request schema is `{signers:[{role_id:string,id?:string,email?:string,name?:string,whatsapp_phone_number?:string,verification_method?:string,notification_methods?:string[],step?:number}],name?:string,message?:string,expires_at?:string,editor_fields?:[{field_id:string,value:any}],tags?:string[]}`. Each row needs a Role ID and either a Signer ID or a valid email. `step: 0` is omitted; an explicit nonzero step is forwarded for API validation. Methods are sent only when present. The API resolves each role and validates signing steps, notification compatibility and [digital-certificate requirements](#verification-notification-and-digital-certificate-rules) before creating the assignment or charging. Editor fields are filled before signature; only placed Signer fields make the assignment `collect`. CopyReceiver roles ignore signing methods and steps. Invalid role IDs, contact data, signing configurations or missing required Editor fields return `400`; `403 FreePlanSignerLimit` reports that the free workspace exceeds its signer limit, `403 PlanRestricted` reports an unavailable plan method, and `403 InsufficientScope` requires OAuth `documents:write`.
 
 **Example request:**
 
@@ -4279,7 +4276,7 @@ Estimates the credit/document cost of a template-based document without creating
 - Template ID — resourceLocator — required — the template to use, selected from a searchable list or entered by ID.
 - Signers — fixedCollection (multiple) — required — same row shape as Create From Template. Only `role_id`, `verification_method` (`Email`, `Whatsapp`, `DigitalCertificate`, or `IdDocumentFaceMatchBasic`) and `notification_methods` (`Email` or `Whatsapp`) are sent for pricing, with role-aware validation by the API. The node accepts the shared UI's `id`, `email`, `name`, `whatsapp_phone_number` and `step` values but omits them from the estimate request.
 
-The node requires at least one row and a `role_id` for each row. The complete request schema is `{signers:[{role_id:string,verification_method?:string,notification_methods?:string[]}]}`. It does not validate ignored create-only values or send additional document fields. The API resolves roles before validating signing settings: CopyReceiver settings do not constrain Signer roles and Editor placements do not make the result `collect`. A valid virtual-template `DigitalCertificate` estimate reports the current per-signer fee, plus the selected notification cost; the signature line uses breakdown code `SignatureDigitalCertificate`.
+The node requires at least one row and a `role_id` for each row. The complete request schema is `{signers:[{role_id:string,verification_method?:string,notification_methods?:string[]}]}`. It does not validate ignored create-only values or send additional document fields. The API resolves roles before validating signing settings: CopyReceiver settings do not constrain Signer roles and Editor placements do not make the result `collect`. A valid virtual-template `DigitalCertificate` estimate reports the current per-signer fee, plus the selected notification cost; the signature line uses breakdown code `SignatureDigitalCertificate`. The estimate has the same `403 FreePlanSignerLimit`, `PlanRestricted`, and `InsufficientScope` errors as creation.
 
 **Example request:**
 
@@ -5389,6 +5386,8 @@ Creates a signature request on a document. Use `virtual` to collect signatures r
 
 The API infers omitted verification/notification methods as described in the [shared rules](#verification-notification-and-digital-certificate-rules). `DigitalCertificate` additionally requires `method: virtual`, the account feature, the signer's CPF/CNPJ in `government_id`, and a signing step with no other signer. The node rejects `collect` with code `ASSINAFY_DIGITAL_CERTIFICATE_REQUIRES_VIRTUAL` before sending the request. Use Estimate Cost for the current per-signer certificate fee, in addition to Email or WhatsApp notification credits.
 
+Creation returns `403 FreePlanSignerLimit` when the free workspace exceeds its signer limit, `403 PlanRestricted` when the plan lacks a selected verification/notification method, and `403 InsufficientScope` when OAuth lacks `documents:write`. A lost successful response must be reconciled with Document Get before retrying because a document accepts one assignment.
+
 **Example request:**
 
 ```json
@@ -5515,6 +5514,8 @@ Estimates the credit/document cost of an assignment without creating it, returni
 > Note: The Additional Fields (message / expires_at / copy_receivers) are not sent on this operation — they only show for Create.
 
 Pricing depends on the workspace allowance, notification channel and verification method; request a fresh estimate before creating the assignment. Use the returned `breakdown`, `total_credits` and `has_sufficient_resources` as the pricing authority for each request. Digital-certificate charges appear under breakdown code `SignatureDigitalCertificate`. The node rejects a `collect` estimate containing a certificate signer with code `ASSINAFY_DIGITAL_CERTIFICATE_REQUIRES_VIRTUAL` before sending the request.
+
+The estimate returns the same `403 FreePlanSignerLimit`, `PlanRestricted`, and `InsufficientScope` errors as creation.
 
 `blocking_reason` is `PendingPayment`, `InsufficientDocuments`, `InsufficientCredits`, or `null`.
 
@@ -5823,7 +5824,7 @@ Signer-side sign: submits values for the signer's collect-method input items, au
 {}
 ```
 
-> Note: For virtual assignments the signer must first confirm their data (`PUT /documents/{documentId}/signers/confirm-data`) or signing fails with `400` ("Signer data must be confirmed before signing."). May also return `409` while the document is not yet ready to sign. A `DigitalCertificate` signer cannot use this operation and must finish through Assinafy's ICP-Brasil browser signing flow.
+> Note: For virtual assignments the signer must first confirm their data (`PUT /documents/{documentId}/signers/confirm-data`) or signing fails with `400` ("Signer data must be confirmed before signing."). `409 DocumentNotReady` means the document is still being prepared, held for identity review, or being certificated; retry with backoff. `409 DocumentClosed` is terminal. A `DigitalCertificate` signer cannot use this operation and must finish through Assinafy's ICP-Brasil browser signing flow.
 
 #### Signer declines to sign the document
 
@@ -7603,6 +7604,8 @@ Token and revocation errors use a flat OAuth error object, surfaced as a node er
 | Status / error               | Meaning and next step                                                                                                                                                                                                                                                           |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `400 invalid_grant`          | Expired/reused code or refresh token, invalid PKCE verifier, callback mismatch, or revoked authorization. Reconnect when necessary.                                                                                                                                             |
+| `400 invalid_request`        | A required token parameter is missing, duplicated, malformed, or incompatible with the selected grant. Correct the request rather than retrying it.                                                                                                                           |
+| `400 invalid_scope`          | The requested scopes are invalid or exceed the authorization/client grant. Request only the allowed subset.                                                                                                                                                                   |
 | `400 invalid_target`         | Resource indicator is unsupported or differs from the authorized value.                                                                                                                                                                                                         |
 | `400 unsupported_grant_type` | Use authorization code or refresh token.                                                                                                                                                                                                                                        |
 | `401 invalid_client`         | Client is unknown/disabled or client authentication failed. Check the client type and secret.                                                                                                                                                                                   |
@@ -8196,10 +8199,8 @@ Returns document-funnel statistics for one workspace. The node emits one n8n ite
 		"signature_requests": 3,
 		"signature_requests_notification_email": 2,
 		"signature_requests_notification_whatsapp": 1,
-		"signature_requests_notification_bypass": 0,
 		"signature_requests_verification_email": 2,
 		"signature_requests_verification_whatsapp": 1,
-		"signature_requests_verification_bypass": 0,
 		"signature_requests_verification_digital_certificate": 0,
 		"signature_requests_viewed": 2,
 		"signature_requests_completed": 1,
@@ -8238,10 +8239,8 @@ Returns aggregate document-funnel statistics across workspaces accessible to the
 		"signature_requests": 24,
 		"signature_requests_notification_email": 20,
 		"signature_requests_notification_whatsapp": 4,
-		"signature_requests_notification_bypass": 0,
 		"signature_requests_verification_email": 18,
 		"signature_requests_verification_whatsapp": 2,
-		"signature_requests_verification_bypass": 0,
 		"signature_requests_verification_digital_certificate": 4,
 		"signature_requests_viewed": 17,
 		"signature_requests_completed": 15,
@@ -8756,7 +8755,7 @@ Send several documents to the same signers at once. Each document gets its own a
 }
 ```
 
-**HTTP 400:** Refused as sent; nothing was created or charged. Each field at fault is an entry of `errors` (a list refused as a whole is not read item by item), an item of a list named by its index (`documents[1].signer_ids`): `name`; `message` (not text); `signers` and `documents` (missing, empty, not a list, or more than 20 signers or 20 documents; `documents` also when its documents hold more than 2,000 fields between them, a virtual document's being one per signer, or more than 100 copy receivers); `signers[i].id` (missing, listed twice, not a signer of the workspace, or on no document); `signers[i].verification_method` (not a code); `signers[i].notification_methods` (not a list of codes); `signers[i].step` (sent at all); `documents[i].id` (missing, listed twice, or a document that can't take the assignment: not found, not `metadata_ready`, or already assigned); `documents[i].method` (other than `virtual` or `collect`); `documents[i].entries` (missing for `collect`, or not a list of pages with fields naming their `signer_id`); `documents[i].expires_at` (not text, a number or null); `documents[i].signer_ids` (missing, not a list of ids, a signer not listed once in `signers`, for `collect` not exactly the signers on its fields, or a digital-certificate signer on a `collect` document or with another signer). A page or field the assignment doesn't find on a `collect` document, a method code the platform doesn't know, a verification and notification that don't pair, a signer without the e-mail or WhatsApp number their method needs, an `embedded` other than `true`, `false`, `1` or `0` (`null` reads as left out, as on an assignment) or set for a signer verified other than by Bypass, Email or WhatsApp, a balance too low for the envelope, an `expires_at` or `copy_receiver_ids` the assignment refuses, and a document another request assigned or put back into processing meanwhile answer `400` with `message` only, as on an assignment.
+**HTTP 400:** Refused as sent; nothing was created or charged. Each field at fault is an entry of `errors` (a list refused as a whole is not read item by item), an item of a list named by its index (`documents[1].signer_ids`): `name`; `message` (not text); `signers` and `documents` (missing, empty, not a list, or more than 20 signers or 20 documents; `documents` also when its documents hold more than 2,000 fields between them, a virtual document's being one per signer, or more than 100 copy receivers); `signers[i].id` (missing, listed twice, not a signer of the workspace, or on no document); `signers[i].verification_method` (not a code); `signers[i].notification_methods` (not a list of codes); `signers[i].step` (sent at all); `documents[i].id` (missing, listed twice, or a document that can't take the assignment: not found, not `metadata_ready`, or already assigned); `documents[i].method` (other than `virtual` or `collect`); `documents[i].entries` (missing for `collect`, or not a list of pages with fields naming their `signer_id`); `documents[i].expires_at` (not text, a number or null); `documents[i].signer_ids` (missing, not a list of ids, a signer not listed once in `signers`, for `collect` not exactly the signers on its fields, or a digital-certificate signer on a `collect` document or with another signer). A page or field the assignment doesn't find on a `collect` document, a method code the platform doesn't know, a verification and notification that don't pair, a signer without the e-mail or WhatsApp number their method needs, an `embedded` other than `true`, `false`, `1` or `0` (`null` reads as left out, as on an assignment) or set for a signer verified other than by Email or WhatsApp, a balance too low for the envelope, an `expires_at` or `copy_receiver_ids` the assignment refuses, and a document another request assigned or put back into processing meanwhile answer `400` with `message` only, as on an assignment.
 
 ```json
 {
@@ -8772,7 +8771,7 @@ Send several documents to the same signers at once. Each document gets its own a
 }
 ```
 
-**HTTP 403:** The workspace's plan lacks the Envelopes feature, or a signer's method or embedded signing the plan lacks (`PlanRestricted`); or an OAuth app's token lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
+**HTTP 403:** The workspace's plan lacks the Envelopes feature, a signer method or embedded signing (`PlanRestricted`); the free workspace exceeds its signer limit (`FreePlanSignerLimit`); or OAuth lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
 
 ```json
 {
@@ -8792,6 +8791,7 @@ Send several documents to the same signers at once. Each document gets its own a
               "type": "string",
               "enum": [
                 "PlanRestricted",
+                "FreePlanSignerLimit",
                 "InsufficientScope"
               ]
             }
@@ -9006,7 +9006,7 @@ What creating the envelope would cost, creating and charging nothing. Takes the 
 }
 ```
 
-**HTTP 403:** The workspace's plan lacks the Envelopes feature, or a signer's method or embedded signing the plan lacks (`PlanRestricted`); or an OAuth app's token lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
+**HTTP 403:** The workspace's plan lacks the Envelopes feature, a signer method or embedded signing (`PlanRestricted`); the free workspace exceeds its signer limit (`FreePlanSignerLimit`); or OAuth lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
 
 ```json
 {
@@ -9026,6 +9026,7 @@ What creating the envelope would cost, creating and charging nothing. Takes the 
               "type": "string",
               "enum": [
                 "PlanRestricted",
+                "FreePlanSignerLimit",
                 "InsufficientScope"
               ]
             }
@@ -10636,7 +10637,7 @@ Add a document to an open envelope for some of its signers. The document is chec
 }
 ```
 
-**HTTP 403:** The workspace's plan lacks the Envelopes feature, or a signer's method or embedded signing the plan lacks (`PlanRestricted`); or an OAuth app's token lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
+**HTTP 403:** The workspace's plan lacks the Envelopes feature, a signer method or embedded signing (`PlanRestricted`); the free workspace exceeds its signer limit (`FreePlanSignerLimit`); or OAuth lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
 
 ```json
 {
@@ -10656,6 +10657,7 @@ Add a document to an open envelope for some of its signers. The document is chec
               "type": "string",
               "enum": [
                 "PlanRestricted",
+                "FreePlanSignerLimit",
                 "InsufficientScope"
               ]
             }
@@ -11008,7 +11010,7 @@ Take an open document out of the envelope: it is cancelled as cancelling the env
 
 ### Embedded Signing
 
-List/Add/Update/Remove Origin use the credential's Account ID and require an API key. Add/Update take **Origin**; Update/Remove require **Origin ID**. Create Session takes Document ID, Assignment ID and Signer ID and accepts API key or OAuth `documents:write`. It requires a signer created with `embedded: true` and an allowed origin. Only Bypass, Email and Whatsapp support embedded signing; biometric and digital-certificate signers use the hosted page. List returns one item per origin; mutations return the unwrapped response.
+List/Add/Update/Remove Origin use the credential's Account ID and require an API key. Add/Update take **Origin**; Update/Remove require **Origin ID**. Create Session takes Document ID, Assignment ID and Signer ID and accepts API key or OAuth `documents:write`. It requires a signer created with `embedded: true` and an allowed origin. Only Email and Whatsapp support embedded signing; biometric and digital-certificate signers use the hosted page. List returns one item per origin; mutations return the unwrapped response.
 
 Create Session returns a secret, single-use iframe URL expiring in five minutes. Keep it out of logs, load it only on an allowed origin and mint another for a new opening. The node never retries this creation automatically. `/embed/sessions/{token}/exchange` belongs to the hosted Assinafy iframe page and is intentionally not an integration operation. Do not call it to extract signer credentials.
 
@@ -13214,7 +13216,7 @@ Used by the page an expired download link leads to. Works with the link's token 
 
 **HTTP 404:** Unknown link.
 
-**HTTP 409:** Nothing can be sent from here (copy receiver, Bypass signer, no recorded contact, or the document is not certified): ask the sender.
+**HTTP 409:** Nothing can be sent from here (copy receiver, no recorded contact, or the document is not certified): ask the sender.
 
 **HTTP 429:** E-mail: asked again within 2 minutes or more than 10 times in 24 hours. WhatsApp: already re-sent once.
 
@@ -13496,7 +13498,7 @@ These operations are part of the production API contract and use the configured 
 
 **Assignment → Create / Estimate Cost** signer rows also accept **Sign As** (`sign_as`). Empty UI text omits it; an expression supplying JSON null is preserved and means ordinary signing. The capacity is fixed on creation, appears on the certificate as the sender's statement, and is read with Get Signer Capacities. Values are `Sign`, `Approve`, `Acknowledge`, `Party`, `Witness`, `Intervening`, `Receipt`, `IssuerEndorserGuarantor`, `IssuerEndorserGuarantorSurety`, `Surety`, `PartySurety`, `JointDebtor`, `PartyJointDebtor`, `ContractingParty`, `ContractedParty`, `Landlord`, `Tenant`, `Buyer`, `Seller`, `AttorneyInFact`, `LegalRepresentative`, `Employer`, `Employee`, or null. The API validates the value; the node preserves it for creation and estimates.
 
-Upload and wait for each document, estimate the immediate creation request, then schedule with `send_at` one hour to 90 days ahead. Each expiration must be at least two hours after `send_at`. Scheduling reserves neither documents nor credits; persist the scheduled-send ID and poll List. The API checks every five minutes. `sent` means the assignment/envelope was created, not that invitations were delivered or signatures completed. Follow its returned assignment/envelope IDs through the ordinary signing and certified-download flow. A failed Send Now leaves the send pending, so cancel it if the future send is no longer intended. Only pending sends can be cancelled or sent now. Scheduling does not read Idempotency-Key; reconcile List after an uncertain result before creating another schedule. Preserve `max_total_credits`, including zero, to cap the eventual send.
+Upload and wait for each document, estimate the immediate creation request, then schedule with `send_at` one hour to 90 days ahead. Each expiration must be at least two hours after `send_at`. Scheduling reserves neither documents nor credits; persist the scheduled-send ID and poll List. The API checks every five minutes. On the free plan, a due send that exceeds the daily signer-email limit stays `pending` with `next_attempt_at`, in `send_at` order, for up to seven days before failing. `sent` means the assignment/envelope was created, not that invitations were delivered or signatures completed. Follow its returned assignment/envelope IDs through the ordinary signing and certified-download flow. A failed Send Now leaves the send pending; `429 FreePlanEmailLimit` includes `Retry-After`. Cancel the pending send if its future run is no longer intended. Only pending sends can be cancelled or sent now. Scheduling does not read Idempotency-Key; reconcile List after an uncertain result before creating another schedule. Preserve `max_total_credits`, including zero, to cap the eventual send.
 
 Watchers receive only the document name, sender and ending event, with no signing link or file. Replacing watchers changes the whole list; they must be workspace contacts with email. Clear or update them before the document ends. Notification opens are hints, not proof of human reading.
 
@@ -14424,7 +14426,7 @@ Each signer of the document's assignment, in the order **Get document** lists th
 
 **Endpoint:** `POST /documents/{documentId}/scheduled-sends`
 
-Keeps a **Create assignment** request and makes it at `send_at`, as the member who scheduled it, through the same checks and charges as **Create assignment** then. Nothing is sent or charged now, and nothing changes for the document: it can still be sent at once, and the scheduled send then fails when it goes. A document takes one pending scheduled send at a time, counting one being sent. The request is checked now as **Estimate assignment cost** checks it (the method, each signer's methods, the plan's features), and each signer named must be a contact of the workspace; the balance is checked when it is sent. A job checks every five minutes and makes the sends that are due. A send that can't be made then becomes `failed` with the reason, nothing is charged, and the member who scheduled it is e-mailed; if that member has left the workspace, it is not made as anyone else: it fails and the workspace's active owners are e-mailed. **List scheduled sends**, **Cancel a scheduled send** and **Send a scheduled send now** follow it.
+Keeps a **Create assignment** request and makes it at `send_at`, as the member who scheduled it, through the same checks and charges as **Create assignment** then. Nothing is sent or charged now, and nothing changes for the document: it can still be sent at once, and the scheduled send then fails when it goes. A document takes one pending scheduled send at a time, counting one being sent. The request is checked now as **Estimate assignment cost** checks it (the method, each signer's methods, the plan's features), and each signer named must be a contact of the workspace; the balance is checked when it is sent. A job checks every five minutes and makes the sends that are due. On a free plan whose daily signer-email limit has no room, the send stays `pending` with `next_attempt_at`, and later due sends wait behind it in `send_at` order, for up to seven days after `send_at`; after that it fails. Any other refusal becomes `failed` with the reason, nothing is charged, and the member who scheduled it is e-mailed; if that member has left the workspace, it is not made as anyone else: it fails and the workspace's active owners are e-mailed. Free workspaces can schedule only their plan's signer limit (`403 FreePlanSignerLimit`). **List scheduled sends**, **Cancel a scheduled send** and **Send a scheduled send now** follow it.
 
 **HTTP parameters:**
 
@@ -14548,7 +14550,7 @@ Keeps a **Create assignment** request and makes it at `send_at`, as the member w
 }
 ```
 
-**HTTP 403:** The workspace's plan lacks a verification or notification method sent (`PlanRestricted`), or an OAuth app's token lacks `documents:write` (`InsufficientScope`); also a deactivated membership or a role.
+**HTTP 403:** The free workspace exceeds its signer limit (`FreePlanSignerLimit`), the plan lacks a verification or notification method (`PlanRestricted`), or OAuth lacks `documents:write` (`InsufficientScope`); also a deactivated membership or a role.
 
 ```json
 {
@@ -14571,6 +14573,7 @@ Keeps a **Create assignment** request and makes it at `send_at`, as the member w
               "type": "string",
               "enum": [
                 "PlanRestricted",
+                "FreePlanSignerLimit",
                 "InsufficientScope"
               ]
             }
@@ -14873,7 +14876,7 @@ The workspace's scheduled sends, assignments and envelopes, newest first, whatev
 
 **Endpoint:** `POST /accounts/{accountId}/scheduled-sends`
 
-Keeps a **Create envelope** request and makes it at `send_at`, as the member who scheduled it, through the same checks and charges as **Create envelope** then. Nothing is created, sent or charged now, and nothing changes for its documents: each can still be sent at once, and the scheduled send then fails when it goes. A document takes one pending scheduled send at a time, counting one being sent. The request is checked now as **Estimate envelope cost** checks it (`403` with code `PlanRestricted` without the Envelopes feature, `400` with `errors` on the same fields); the balance is checked when it is sent. A job checks every five minutes and makes the sends that are due; failures go as for **Schedule an assignment**: `failed` with the reason, nothing charged, the member who scheduled it e-mailed, or the workspace's active owners if that member has left. An `Idempotency-Key` is not read here: each call keeps one send. An assignment is scheduled on its document (**Schedule an assignment**).
+Keeps a **Create envelope** request and makes it at `send_at`, as the member who scheduled it, through the same checks and charges as **Create envelope** then. Nothing is created, sent or charged now, and nothing changes for its documents: each can still be sent at once, and the scheduled send then fails when it goes. A document takes one pending scheduled send at a time, counting one being sent. The request is checked now as **Estimate envelope cost** checks it (`403 PlanRestricted` without Envelopes, `403 FreePlanSignerLimit` above the free workspace's signer limit, and `400` with `errors` on the same fields); the balance is checked when it is sent. The five-minute job and free-plan email postponement follow **Schedule an assignment**. Other failures become `failed` with the reason, nothing charged, and the member who scheduled it e-mailed, or the workspace's active owners if that member has left. An `Idempotency-Key` is not read here: each call keeps one send. An assignment is scheduled on its document (**Schedule an assignment**).
 
 **HTTP parameters:**
 
@@ -14972,7 +14975,7 @@ Keeps a **Create envelope** request and makes it at `send_at`, as the member who
 }
 ```
 
-**HTTP 403:** The workspace's plan lacks the Envelopes feature, or a signer's method or embedded signing the plan lacks (`PlanRestricted`); or an OAuth app's token lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
+**HTTP 403:** The workspace's plan lacks the Envelopes feature, a signer method or embedded signing (`PlanRestricted`); the free workspace exceeds its signer limit (`FreePlanSignerLimit`); or OAuth lacks `documents:write` (`InsufficientScope`). Also a member deactivated in the workspace, a workspace scheduled for deletion, or an OAuth token of another workspace.
 
 ```json
 {
@@ -14992,6 +14995,7 @@ Keeps a **Create envelope** request and makes it at `send_at`, as the member who
               "type": "string",
               "enum": [
                 "PlanRestricted",
+                "FreePlanSignerLimit",
                 "InsufficientScope"
               ]
             }
@@ -15271,7 +15275,7 @@ Cancels a `pending` scheduled send; nothing is sent or charged. A send already b
 
 **Endpoint:** `PUT /accounts/{accountId}/scheduled-sends/{scheduledSendId}/send`
 
-Makes a `pending` scheduled send's request now rather than at `send_at`: as **Create assignment** or **Create envelope** would make it then, as the member who scheduled it, with the same checks and charges. A refusal answers as that route would answer the member who scheduled it: no documents or credits left, a signer removed, the document already sent, the plan without Envelopes, a `max_total_credits` below the cost now (`409` `CreditCeilingExceeded`), that member gone from the workspace (`400`) or the workspace's deletion pending (`403`); the send then stays `pending`, to go at `send_at` unless cancelled, and no one is e-mailed. A send already being sent, sent, failed or cancelled answers `409`.
+Makes a `pending` scheduled send's request now rather than at `send_at`: as **Create assignment** or **Create envelope** would make it then, as the member who scheduled it, with the same checks and charges. A refusal answers as that route would answer the member who scheduled it: no documents or credits left, a signer removed, the document already sent, the plan without Envelopes, a `max_total_credits` below the cost now (`409 CreditCeilingExceeded`), the free plan's daily signer-email limit (`429 FreePlanEmailLimit` with `Retry-After`), that member gone from the workspace (`400`) or the workspace's deletion pending (`403`). The send stays `pending`, to go at `send_at` unless cancelled, and no one is e-mailed. A send already being sent, sent, failed or cancelled answers `409`.
 
 **HTTP parameters:**
 
@@ -15341,7 +15345,7 @@ Makes a `pending` scheduled send's request now rather than at `send_at`: as **Cr
 }
 ```
 
-**HTTP 403:** The workspace's plan lacks a feature the request uses (`PlanRestricted`), or an OAuth app's token lacks `documents:write` (`InsufficientScope`); also a deactivated membership, a role, or the workspace's deletion pending. The send stays `pending`.
+**HTTP 403:** The workspace's plan lacks a feature (`PlanRestricted`), the free workspace exceeds its signer limit (`FreePlanSignerLimit`), or OAuth lacks `documents:write` (`InsufficientScope`); also a deactivated membership, a role, or the workspace's deletion pending. The send stays `pending`.
 
 ```json
 {
@@ -15364,6 +15368,7 @@ Makes a `pending` scheduled send's request now rather than at `send_at`: as **Cr
               "type": "string",
               "enum": [
                 "PlanRestricted",
+                "FreePlanSignerLimit",
                 "InsufficientScope"
               ]
             }
@@ -15419,6 +15424,40 @@ Makes a `pending` scheduled send's request now rather than at `send_at`: as **Cr
             "max_total_credits": {
               "description": "With `CreditCeilingExceeded`: the ceiling it was scheduled with.",
               "type": "number"
+            }
+          },
+          "type": "object"
+        }
+      ]
+    }
+  }
+}
+```
+
+**HTTP 429:** The free plan's daily signer-email limit has no room for the invitations (`FreePlanEmailLimit`). `Retry-After` gives the seconds until capacity returns. Nothing is charged and the send stays `pending`.
+
+```json
+{
+  "application/json": {
+    "schema": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/components/schemas/ErrorEnvelope"
+        },
+        {
+          "properties": {
+            "status": {
+              "type": "integer"
+            },
+            "message": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "FreePlanEmailLimit"
+              ]
             }
           },
           "type": "object"

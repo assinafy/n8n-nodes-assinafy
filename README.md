@@ -56,7 +56,7 @@ For templates, **Create From Template** may initially return `uploaded` with `as
 
 For multiple documents, upload and wait for each PDF, then use **Envelope → Estimate Cost → Create** with a stable **Idempotency Key** and optional `max_total_credits` ceiling (zero is valid). Store the envelope ID, let each signer complete their documents, and download available artifacts as a ZIP. For embedded Email/WhatsApp signing, register an allowed origin, create the signer request with `embedded: true`, then **Embedded Signing → Create Session** and load its single-use iframe URL within five minutes. Biometric and certificate signers use the hosted flow. **Signer Document → Send Certified Copy** resends to the original signing contact after certification.
 
-Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. Use **Document → Cancel** for an independent document awaiting signatures; cancel an open envelope through **Envelope → Cancel**.
+Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. A free-plan email limit can keep a due send pending with `next_attempt_at` for up to seven days; **Send Now** can return `FreePlanEmailLimit` with `Retry-After`. Use **Document → Cancel** for an independent document awaiting signatures; cancel an open envelope through **Envelope → Cancel**.
 
 ## Assinafy Trigger
 

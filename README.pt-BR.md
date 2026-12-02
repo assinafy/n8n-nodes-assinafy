@@ -56,7 +56,7 @@ Em modelos, **Create From Template** pode retornar inicialmente `uploaded` com `
 
 Para vários documentos, envie e aguarde cada PDF; depois use **Envelope → Estimate Cost → Create** com **Idempotency Key** estável e teto opcional `max_total_credits` (zero é válido). Salve o ID do envelope, aguarde cada signatário concluir seus documentos e baixe os artefatos disponíveis em ZIP. Para assinatura incorporada por Email/WhatsApp, cadastre uma origem permitida, crie a solicitação com `embedded: true` e use **Embedded Signing → Create Session**; carregue a URL de uso único no iframe em até cinco minutos. Biometria e certificado usam o fluxo hospedado. **Signer Document → Send Certified Copy** reenvia a cópia ao contato original após a certificação.
 
-Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
+Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. O limite de e-mails do plano gratuito pode manter um envio vencido como pendente com `next_attempt_at` por até sete dias; **Send Now** pode retornar `FreePlanEmailLimit` com `Retry-After`. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
 
 ## Assinafy Trigger
 

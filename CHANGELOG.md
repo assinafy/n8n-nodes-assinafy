@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-02
+
+- Document free-plan signer limits and scheduled-send email throttling, including `next_attempt_at` and `Retry-After` behavior.
+- Correct workspace feature, statistics, webhook subject, OAuth error and signing error response contracts.
+- Clarify that embedded signing supports Email and WhatsApp verification; biometric and digital-certificate signers continue through the hosted flow.
+- Update the compatible `cross-spawn` development dependency to 7.1.2.
+
 ## [1.13.0] - 2026-11-30
 
 - Add **Document → Cancel** for independent documents awaiting signatures or identity review.
