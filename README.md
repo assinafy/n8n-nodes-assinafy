@@ -84,6 +84,8 @@ The URL always carries a credential-derived token. **Verify Signature** also ena
 | Workspace | Create, Delete, Delete Logo, Download Logo, Get, Get Account Statistics, Get Current User, Get Notification Preferences, Get Notification Policy, Get Push Preferences, Get Usage, Get Theme, Get User Statistics, List, Update, Update Notification Preferences, Update Notification Policy, Update Push Preferences, Upload Logo |
 | Webhook | Create Endpoint, Delete Endpoint, Delete Endpoint by URL, Get Endpoint, Get Endpoint Signing Secret, Get Subscription, Inactivate Subscription, List Dispatches, List Endpoints, List Event Types, Register Subscription, Retry Dispatch, Rotate Endpoint Signing Secret, Test Endpoint, Update Endpoint |
 
+New nodes use version 2. Existing workflows saved with node version 1 keep **Authentication → Create API Key** for compatibility; version 2 does not expose or execute API-key creation.
+
 The complete parameter, authentication, endpoint, media-type, request, response, error and webhook-payload contract is in [docs/OPERATIONS.md](docs/OPERATIONS.md). Lists emit one n8n item per record; mutations returning arrays use `{ "data": [...] }`; successful Assinafy envelopes are unwrapped; binary outputs include metadata; every output remains paired to its input item. HTTP 429 is retried at most three times; other failures and raw OAuth token mutations are single-shot.
 
 ## Development

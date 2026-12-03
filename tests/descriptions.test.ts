@@ -10,7 +10,8 @@ import { fieldDescription } from '../nodes/Assinafy/resources/field';
 import { signerDocumentDescription } from '../nodes/Assinafy/resources/signerDocument';
 import { authDescription } from '../nodes/Assinafy/resources/auth';
 import { tagDescription } from '../nodes/Assinafy/resources/tag';
-import type { INodeProperties } from 'n8n-workflow';
+import { NodeHelpers, type INodeProperties } from 'n8n-workflow';
+import { Assinafy } from '../nodes/Assinafy/Assinafy.node';
 import actionMetadata from '../nodes/Assinafy/Assinafy.node.json';
 import triggerMetadata from '../nodes/AssinafyTrigger/AssinafyTrigger.node.json';
 
@@ -50,6 +51,10 @@ describe('Resource Descriptions', () => {
 	it('keeps both codex node versions at 1.0', () => {
 		expect(actionMetadata.nodeVersion).toBe('1.0');
 		expect(triggerMetadata.nodeVersion).toBe('1.0');
+	});
+
+	it('publishes action node versions 1 and 2', () => {
+		expect(new Assinafy().description.version).toEqual([1, 2]);
 	});
 
 	describe('documentDescription', () => {
@@ -312,12 +317,13 @@ describe('Resource Descriptions', () => {
 	});
 
 	describe('authDescription', () => {
-		it('should cover login, two-factor, API key read/revocation and password endpoints', () => {
+		it('keeps API-key creation visible only in node version 1', () => {
 			const operations = getOperations(authDescription);
 			expect(operations).toEqual([
 				'changePassword',
 				'verifyMfa',
 				'confirmTotpEnrollment',
+				'createApiKey',
 				'deleteApiKey',
 				'getApiKey',
 				'linkSocialLogin',
@@ -330,6 +336,11 @@ describe('Resource Descriptions', () => {
 				'socialLogin',
 				'startTotpEnrollment',
 			]);
+			const create = (authDescription.find((property) => property.name === 'operation')!
+				.options as any[]).find((option) => option.value === 'createApiKey');
+			expect(create.displayOptions.show).toEqual({ '@version': [1] });
+			expect(NodeHelpers.displayParameter({}, create, { typeVersion: 1 }, null)).toBe(true);
+			expect(NodeHelpers.displayParameter({}, create, { typeVersion: 2 }, null)).toBe(false);
 		});
 	});
 });

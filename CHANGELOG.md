@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.13.2] - 2026-12-03
+
+- Add Assinafy action node version 2 for new workflows.
+- Preserve **Authentication → Create API Key** for workflows saved with node version 1 while keeping it unavailable in version 2.
+
 ## [1.13.1] - 2026-12-02
 
 - Document free-plan signer limits and scheduled-send email throttling, including `next_attempt_at` and `Retry-After` behavior.

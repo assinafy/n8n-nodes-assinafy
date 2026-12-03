@@ -45,6 +45,33 @@ describe('auth request construction (all unauthenticated / Bearer)', () => {
 		expect(lastPublic(requests).headers.Authorization).toBe('Bearer jwt');
 	});
 
+	it('keeps API-key creation working only for saved version 1 nodes', async () => {
+		const legacy = makeCtx({ accessToken: 'jwt', authPassword: 'pw' });
+		legacy.ctx.getNode.mockReturnValue({
+			name: 'Assinafy',
+			typeVersion: 1,
+			parameters: { accessToken: 'jwt', authPassword: 'pw' },
+		});
+		await executeAuth.call(legacy.ctx as any, 0, 'createApiKey');
+		expect(lastPublic(legacy.requests)).toMatchObject({
+			method: 'POST',
+			url: `${BASE}/users/api-keys`,
+			headers: { Authorization: 'Bearer jwt' },
+			body: { password: 'pw' },
+		});
+
+		const current = makeCtx({ accessToken: 'jwt', authPassword: 'pw' });
+		current.ctx.getNode.mockReturnValue({
+			name: 'Assinafy',
+			typeVersion: 2,
+			parameters: { accessToken: 'jwt', authPassword: 'pw' },
+		});
+		await expect(executeAuth.call(current.ctx as any, 0, 'createApiKey')).rejects.toThrow(
+			'only in Assinafy node version 1',
+		);
+		expect(current.requests).toHaveLength(0);
+	});
+
 	it('gets the masked API key', async () => {
 		const { ctx, requests } = makeCtx({ accessToken: 'jwt' });
 		await executeAuth.call(ctx as any, 0, 'getApiKey');

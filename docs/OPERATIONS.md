@@ -7749,6 +7749,33 @@ Links a social identity provider to an already authenticated Assinafy user. Goog
 
 The node returns the unwrapped `data` value unchanged. An invalid or expired provider token returns an authentication error.
 
+#### Create API Key (legacy node version 1 only)
+
+Existing workflows saved with Assinafy node version 1 retain this operation for compatibility. New nodes use version 2, which neither displays nor executes API-key creation. Generating a key replaces the previous key, so store the returned value immediately and update affected credentials.
+
+**Endpoint:** `POST /users/api-keys`
+
+**Node parameters:**
+
+- Access Token (`accessToken`) — string (password) — optional — JWT from Login or Social Login. Leave empty to use the configured API key.
+- Password (`authPassword`) — string (password) — required — user's password.
+
+**Example request:**
+
+```json
+{
+	"password": "<password>"
+}
+```
+
+**Example response:**
+
+```json
+{
+	"api_key": "<api-key>"
+}
+```
+
 #### Get API Key (Masked)
 
 Retrieves a masked view of the current API key. For security the full key is never returned; if no key has been generated yet, `null` is returned.

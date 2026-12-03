@@ -32,7 +32,7 @@ export class Assinafy implements INodeType {
 		name: 'assinafy',
 		icon: { light: 'file:../../icons/assinafy.svg', dark: 'file:../../icons/assinafy.dark.svg' },
 		group: ['transform'],
-		version: 1,
+		version: [1, 2],
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
 			'Manage Assinafy documents, contracts, signers, assignments, templates, tags, workspaces and webhooks via the official REST API',

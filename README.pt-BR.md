@@ -84,6 +84,8 @@ A URL sempre contém um token derivado da credencial. **Verify Signature** tamb�
 | Workspace | Create, Delete, Delete Logo, Download Logo, Get, Get Account Statistics, Get Current User, Get Notification Preferences, Get Notification Policy, Get Push Preferences, Get Usage, Get Theme, Get User Statistics, List, Update, Update Notification Preferences, Update Notification Policy, Update Push Preferences, Upload Logo |
 | Webhook | Create Endpoint, Delete Endpoint, Delete Endpoint by URL, Get Endpoint, Get Endpoint Signing Secret, Get Subscription, Inactivate Subscription, List Dispatches, List Endpoints, List Event Types, Register Subscription, Retry Dispatch, Rotate Endpoint Signing Secret, Test Endpoint, Update Endpoint |
 
+Novos nós usam a versão 2. Workflows existentes salvos com a versão 1 do nó mantêm **Authentication → Create API Key** por compatibilidade; a versão 2 não exibe nem executa a criação de chaves de API.
+
 O contrato completo de parâmetros, autenticação, endpoints, mídia, requisições, respostas, erros e payloads de webhook está em [docs/OPERATIONS.md](docs/OPERATIONS.md), em inglês. Listas geram um item n8n por registro; mutações que retornam arrays usam `{ "data": [...] }`; envelopes de sucesso são removidos; binários incluem metadados; cada saída permanece ligada à entrada original. HTTP 429 recebe no máximo três tentativas; outras falhas e mutações OAuth são executadas uma vez.
 
 ## Desenvolvimento
