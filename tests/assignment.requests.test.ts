@@ -437,3 +437,67 @@ describe('assignment request construction', () => {
 		);
 	});
 });
+
+it('infers collect signers from placements and maps the saved copy receiver field on creation', async () => {
+	const entries = [
+		{
+			page_id: 'p',
+			fields: [
+				{
+					signer_id: 's',
+					field_id: 'f',
+					display_settings: { left: 1, top: 2, width: 50, height: 25, fontSize: 10 },
+				},
+			],
+		},
+	];
+	const { ctx, requests } = makeCtx({
+		documentId: 'doc',
+		method: 'collect',
+		entries,
+		additionalFields: {
+			copy_receivers: ['cc'],
+			reminder: 'weekly',
+			expires_at: 0,
+			max_total_credits: 0,
+		},
+	});
+	await executeAssignment.call(ctx, 0, 'create');
+	expect(lastAuth(requests).body).toEqual({
+		method: 'collect',
+		entries,
+		copy_receiver_ids: ['cc'],
+		reminder: 'weekly',
+		expires_at: 0,
+		max_total_credits: 0,
+	});
+	await executeAssignment.call(ctx, 0, 'estimateCost');
+	expect(lastAuth(requests).body).toEqual({ method: 'collect', entries });
+});
+
+it.each(['create', 'estimateCost'])('checks notification pairings for %s', async (operation) => {
+	for (const [verification_method, notification_methods] of [
+		['Email', ['Whatsapp']],
+		['Whatsapp', ['Email']],
+		['DigitalCertificate', ['Email', 'Whatsapp']],
+	]) {
+		const { ctx, requests } = makeCtx({
+			documentId: 'doc',
+			signers: { signer: [{ id: 's', verification_method, notification_methods }] },
+		});
+		await expect(executeAssignment.call(ctx, 0, operation)).rejects.toThrow(/notification/i);
+		expect(requests).toHaveLength(0);
+	}
+});
+
+it.each(['IdDocumentFaceMatchBasic', 'DigitalCertificate'])(
+	'rejects embedded %s before sending',
+	async (verification_method) => {
+		const { ctx, requests } = makeCtx({
+			documentId: 'doc',
+			signers: { signer: [{ id: 's', verification_method, embedded: true }] },
+		});
+		await expect(executeAssignment.call(ctx, 0, 'create')).rejects.toThrow('Embedded signing');
+		expect(requests).toHaveLength(0);
+	},
+);

@@ -183,8 +183,11 @@ async function sendRequest(
 				httpResponse(error) !== undefined &&
 				attempt < MAX_RETRIES
 			) {
-				await sleep(retryDelayMs(error, attempt));
-				continue;
+				const delay = retryDelayMs(error, attempt);
+				if (delay <= 30000) {
+					await sleep(delay);
+					continue;
+				}
 			}
 			const apiError = new NodeApiError(ctx.getNode(), error as JsonObject, {
 				message: `Assinafy API ${options.method} ${options.path.replace(/(\/signers\/downloads\/)[^/]+/, '$1[redacted]')} failed`,
@@ -453,9 +456,9 @@ function retryDelayMs(error: unknown, attempt: number): number {
 	const value = readHeader(httpResponse(error)?.headers, 'retry-after');
 	if (value !== undefined) {
 		const seconds = /^\d+$/.test(value) ? Number.parseInt(value, 10) : Number.NaN;
-		if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 30000);
+		if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
 		const retryAt = Date.parse(value);
-		if (Number.isFinite(retryAt)) return Math.max(0, Math.min(retryAt - Date.now(), 30000));
+		if (Number.isFinite(retryAt)) return Math.max(0, retryAt - Date.now());
 	}
 	return Math.min(500 * 2 ** attempt, 30000);
 }

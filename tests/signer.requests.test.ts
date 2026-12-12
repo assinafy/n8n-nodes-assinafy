@@ -361,3 +361,25 @@ describe('signer request construction', () => {
 		expect(result.json.fileName).toBe('signature.jpg');
 	});
 });
+
+it.each(['setLanguage', 'stopReminders'])('uses only the signer code for %s', async (operation) => {
+	const language = operation === 'setLanguage';
+	const response = language ? { language: 'en' } : [];
+	const { ctx, requests } = makeCtx(
+		{ signerAccessCode: ' code ', language: 'en', authentication: 'oAuth2' },
+		{ response },
+	);
+	expect(await executeSigner.call(ctx, 0, operation)).toEqual({
+		json: language ? response : { data: [] },
+	});
+	expect(lastPublic(requests)).toMatchObject({
+		method: 'PUT',
+		url: 'https://api.assinafy.com.br/v1/signers/' + (language ? 'language' : 'stop-reminders'),
+		qs: { 'signer-access-code': 'code' },
+	});
+	expect(lastPublic(requests).body).toEqual(language ? response : undefined);
+	expect(requests).toHaveLength(1);
+	const blank = makeCtx({ signerAccessCode: ' ' });
+	await expect(executeSigner.call(blank.ctx, 0, operation)).rejects.toThrow('Signer Access Code');
+	expect(blank.requests).toHaveLength(0);
+});

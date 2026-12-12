@@ -67,6 +67,11 @@ export const workspaceDescription: INodeProperties[] = [
 				action: 'Get the authenticated user',
 			},
 			{
+				name: 'Get Identity',
+				value: 'getIdentity',
+				action: 'Get the workspace legal identity',
+			},
+			{
 				name: 'Get Notification Policy',
 				value: 'getNotificationPolicy',
 				action: 'Get workspace notification policy',
@@ -90,6 +95,11 @@ export const workspaceDescription: INodeProperties[] = [
 			},
 			{ name: 'List', value: 'list', action: 'List accessible workspaces' },
 			{ name: 'Update', value: 'update', action: 'Update a workspace' },
+			{
+				name: 'Update Identity',
+				value: 'updateIdentity',
+				action: 'Update the workspace legal identity',
+			},
 			{
 				name: 'Update Notification Policy',
 				value: 'updateNotificationPolicy',
@@ -159,6 +169,8 @@ export const workspaceDescription: INodeProperties[] = [
 				'get',
 				'getAccountStats',
 				'getUsage',
+				'getIdentity',
+				'updateIdentity',
 				'getNotificationPolicy',
 				'updateNotificationPolicy',
 				'update',
@@ -335,6 +347,16 @@ export const workspaceDescription: INodeProperties[] = [
 	},
 
 	{
+		displayName: 'Identity (JSON)',
+		name: 'workspaceIdentity',
+		type: 'json',
+		default: '{}',
+		required: true,
+		description:
+			'Owner API key required. The first save requires name, taxpayer_id, phone_number, email and address with line1, house_number, neighborhood and postal_code. Later requests can send only changes.',
+		displayOptions: { show: showOnly(['updateIdentity']) },
+	},
+	{
 		displayName: 'Notification Settings (JSON)',
 		name: 'notificationSettings',
 		type: 'json',
@@ -376,7 +398,9 @@ export async function executeWorkspace(
 	itemIndex: number,
 	operation: string,
 ): Promise<INodeExecutionData | INodeExecutionData[]> {
+	const identity = operation === 'getIdentity' || operation === 'updateIdentity';
 	if (
+		identity ||
 		[
 			'getUsage',
 			'getNotificationPolicy',
@@ -388,20 +412,29 @@ export async function executeWorkspace(
 		if (getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
 			throw new NodeOperationError(
 				this.getNode(),
-				'Usage, notification policies and push preferences are not available to OAuth applications; use API Key authentication',
+				'Workspace identity, usage, notification policies and push preferences are not available to OAuth applications; use API Key authentication',
 				{ itemIndex },
 			);
 		}
+		const route = identity
+			? 'customer'
+			: operation === 'getUsage'
+				? 'usage'
+				: 'notification-policy';
 		const push = operation === 'getPushPreferences' || operation === 'updatePushPreferences';
 		const path = push
 			? '/users/self/push-preferences'
-			: `/accounts/${extractWorkspaceId.call(this, itemIndex)}/${operation === 'getUsage' ? 'usage' : 'notification-policy'}`;
+			: `/accounts/${extractWorkspaceId.call(this, itemIndex)}/${route}`;
 		const update = operation.startsWith('update');
 		const body = update
 			? parseJsonObject(
 					this,
-					this.getNodeParameter('notificationSettings', itemIndex, '{}'),
-					'Notification Settings',
+					this.getNodeParameter(
+						identity ? 'workspaceIdentity' : 'notificationSettings',
+						itemIndex,
+						'{}',
+					),
+					identity ? 'Identity' : 'Notification Settings',
 					itemIndex,
 				)
 			: undefined;

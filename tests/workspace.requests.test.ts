@@ -265,3 +265,18 @@ describe('workspace request construction', () => {
 		expect(result.json).toEqual({ deleted: true, workspaceId: 'ws_1' });
 	});
 });
+
+it.each(['getIdentity', 'updateIdentity'])('uses the owner route for %s', async (operation) => {
+	const workspaceIdentity = { company: 'Example', address: { line2: '' } };
+	const { ctx, requests } = makeCtx({ workspaceId: 'a/b', workspaceIdentity });
+	await executeWorkspace.call(ctx, 0, operation);
+	const update = operation === 'updateIdentity';
+	expect(lastAuth(requests)).toMatchObject({
+		url: 'https://api.assinafy.com.br/v1/accounts/a%2Fb/customer',
+		method: update ? 'PUT' : 'GET',
+	});
+	expect(lastAuth(requests).body).toEqual(update ? workspaceIdentity : undefined);
+	const oauth = makeCtx({ authentication: 'oAuth2' });
+	await expect(executeWorkspace.call(oauth.ctx, 0, operation)).rejects.toThrow('API Key');
+	expect(oauth.requests).toHaveLength(0);
+});

@@ -15,6 +15,7 @@ import { signerDescription, executeSigner } from './resources/signer';
 import { assignmentDescription, executeAssignment } from './resources/assignment';
 import { workspaceDescription, executeWorkspace } from './resources/workspace';
 import { webhookDescription, executeWebhook } from './resources/webhook';
+import { teamDescription, executeTeam } from './resources/team';
 import { templateDescription, executeTemplate } from './resources/template';
 import { fieldDescription, executeField } from './resources/field';
 import { signerDocumentDescription, executeSignerDocument } from './resources/signerDocument';
@@ -85,6 +86,7 @@ export class Assinafy implements INodeType {
 					{ name: 'Signer', value: 'signer' },
 					{ name: 'Signer Document', value: 'signerDocument' },
 					{ name: 'Tag', value: 'tag' },
+					{ name: 'Team', value: 'team' },
 					{ name: 'Template', value: 'template' },
 					{ name: 'Webhook', value: 'webhook' },
 					{ name: 'Workspace', value: 'workspace' },
@@ -97,6 +99,7 @@ export class Assinafy implements INodeType {
 			...embeddedSigningDescription,
 			...signerDescription,
 			...assignmentDescription,
+			...teamDescription,
 			...templateDescription,
 			...tagDescription,
 			...workspaceDescription,
@@ -151,6 +154,9 @@ export class Assinafy implements INodeType {
 						break;
 					case 'workspace':
 						result = await executeWorkspace.call(this, i, operation);
+						break;
+					case 'team':
+						result = await executeTeam.call(this, i, operation);
 						break;
 					case 'template':
 						result = await executeTemplate.call(this, i, operation);

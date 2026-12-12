@@ -198,6 +198,22 @@ describe('shared/transport', () => {
 			expect(request).toHaveBeenCalledTimes(2);
 		});
 
+		it.each(['3600', new Date(Date.now() + 3600000).toUTCString()])(
+			'surfaces Retry-After %s beyond the wait budget without replaying',
+			async (value) => {
+				const request = jest
+					.fn()
+					.mockRejectedValue({ httpCode: 429, response: { headers: { 'Retry-After': value } } });
+				await expect(
+					assinafyApiRequest(requestContext(request) as any, {
+						method: 'POST',
+						path: '/accounts/account/envelopes',
+					}),
+				).rejects.toMatchObject({ description: expect.stringContaining(value) });
+				expect(request).toHaveBeenCalledTimes(1);
+			},
+		);
+
 		it('gives up on a mutating request once the 429 retry budget is spent', async () => {
 			const request = jest.fn().mockRejectedValue({
 				httpCode: 429,

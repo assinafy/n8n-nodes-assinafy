@@ -163,6 +163,23 @@ export const documentDescription: INodeProperties[] = [
 		],
 	},
 
+	{
+		displayName: 'Team ID',
+		name: 'teamId',
+		type: 'string',
+		default: '',
+		description: 'Optional team for the new document. Leave empty for workspace visibility.',
+		displayOptions: { show: showOnly(['upload', 'createFromTemplate']) },
+	},
+	{
+		displayName: 'Unassigned Only',
+		name: 'unassignedOnly',
+		type: 'boolean',
+		default: false,
+		description:
+			'Whether to refuse deletion when an assignment exists. Pending scheduled sends do not count as assignments.',
+		displayOptions: { show: showOnly(['delete']) },
+	},
 	// --- upload ---
 	{
 		displayName: 'Binary Property',
@@ -782,6 +799,8 @@ async function uploadDocument(
 	);
 
 	const form = new FormData();
+	const teamId = (this.getNodeParameter('teamId', itemIndex, '') as string).trim();
+	if (teamId) form.append('team_id', teamId);
 	const view = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
 	form.append('file', new Blob([view], { type: mimeType }), fileName);
 
@@ -844,7 +863,12 @@ async function renameDocument(this: IExecuteFunctions, itemIndex: number): Promi
 
 async function deleteDocument(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
 	const documentId = extractDocumentId.call(this, itemIndex);
-	await assinafyApiRequest(this, { method: 'DELETE', path: `/documents/${documentId}` });
+	const unassignedOnly = this.getNodeParameter('unassignedOnly', itemIndex, false);
+	await assinafyApiRequest(this, {
+		method: 'DELETE',
+		path: `/documents/${documentId}`,
+		qs: unassignedOnly ? { unassigned_only: true } : undefined,
+	});
 	return { deleted: true, documentId };
 }
 
@@ -1110,6 +1134,8 @@ async function createFromTemplate(
 
 	if (additional.max_total_credits !== undefined)
 		body.max_total_credits = additional.max_total_credits;
+	const teamId = (this.getNodeParameter('teamId', itemIndex, '') as string).trim();
+	if (teamId) body.team_id = teamId;
 	if (additional.name) body.name = additional.name;
 	if (additional.message) body.message = additional.message;
 	if (additional.expires_at) body.expires_at = additional.expires_at;

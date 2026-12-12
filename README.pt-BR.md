@@ -2,13 +2,13 @@
 
 **Português (Brasil)** · [English](README.md)
 
-Nós comunitários do n8n para a [Assinafy](https://assinafy.com.br): documentos, contratos, signatários, solicitações de assinatura, modelos, etiquetas, campos, contas, envios agendados, autenticação, OAuth e webhooks. O pacote inclui o nó de ações **Assinafy**, o **Assinafy Trigger** e as credenciais **Assinafy API** e **Assinafy OAuth2 API**.
+Nós comunitários do n8n para a [Assinafy](https://assinafy.com.br): documentos, contratos, envelopes, assinatura incorporada, equipes, signatários, solicitações de assinatura, modelos, etiquetas, campos, contas, envios agendados, autenticação, OAuth e webhooks. O pacote inclui o nó de ações **Assinafy**, o **Assinafy Trigger** e as credenciais **Assinafy API** e **Assinafy OAuth2 API**.
 
 ## Instalação
 
 No n8n em infraestrutura própria, abra **Settings → Community Nodes → Install**, informe `@assinafy/n8n-nodes-assinafy` e reinicie o n8n se solicitado. O npmjs é o registro principal; o GitHub Packages é apenas um espelho. A disponibilidade no n8n Cloud depende da aprovação no catálogo do n8n.
 
-Use Node.js 26.13.1 LTS no desenvolvimento. A versão mínima de execução do pacote é Node.js 24.21.0; o ambiente local usa n8n 2.42.4. A Assinafy exige HTTPS com TLS 1.2 ou mais recente.
+Use Node.js 26.15.0 LTS no desenvolvimento. A versão mínima de execução do pacote é Node.js 24.21.0; o ambiente local usa n8n 2.42.4. A Assinafy exige HTTPS com TLS 1.2 ou mais recente.
 
 ## Credenciais
 
@@ -20,7 +20,7 @@ Use OAuth2 para aplicativos que atuam em uma conta autorizada.
 2. Copie a URL HTTPS exata de callback exibida pelo n8n. Na Assinafy, abra **Integrações → Apps OAuth**, crie um aplicativo e cadastre esse callback.
 3. Um aplicativo confidencial de servidor usa Client ID e Client Secret privado. Um cliente público omite o segredo. O n8n gerencia Authorization Code, PKCE S256, armazenamento criptografado e renovação.
 4. Solicite apenas os escopos permitidos. Fluxos de documentos usam `documents:read documents:write account:read`; modelos adicionam `templates:read`; alterações de webhook adicionam `webhooks:write`. Adicione `offline_access` para rotação e `openid profile email` somente quando precisar dos dados de identidade.
-5. Deixe **Account ID** vazio para descobrir a única conta selecionada no consentimento, ou informe o ID dessa conta. OAuth não pode trocar de conta nem executar administração exclusiva do proprietário.
+5. Deixe **Account ID** vazio para descobrir a única conta selecionada no consentimento, ou informe o ID dessa conta. Use `teams:read` para listar equipes e `teams:write` com consentimento do proprietário para gerenciá-las. A identidade da conta e o alcance das credenciais dos membros exigem uma chave de API do proprietário.
 6. Teste com **Workspace → List**. O access token dura uma hora; cada renovação troca o refresh token por outro válido por mais 30 dias. Uma credencial ociosa por 30 dias precisa ser reconectada.
 
 O recurso OAuth expõe troca, renovação, revogação, UserInfo e metadados do recurso protegido para integrações que gerenciam seus próprios tokens. A saída contém dados sensíveis, e mutações de token nunca são repetidas automaticamente.
@@ -52,11 +52,17 @@ Cada signatário aceita um método de notificação. Estime o custo e confirme o
 8. Depois de todas as assinaturas, consulte **Document → Get** até o status `certificated` e a disponibilidade do arquivo solicitado. `document_metadata_ready` e todos os signatários concluídos não garantem o arquivo.
 9. Use **Document → Download Artifact** (`certificated`, `pades`, `certificate-page`, `original` ou `bundle`) e armazene o binário.
 
+Defina **Team ID** em Upload ou Create From Template para limitar a visibilidade. Sem equipe, todos na conta podem ver o documento. Em `collect`, os campos podem identificar os signatários. Informe os IDs dos contatos em **Copy Receivers** para enviar cópias.
+
 Em modelos, **Create From Template** pode retornar inicialmente `uploaded` com `assignment: null`; salve o ID e aguarde `pending_signature` com um assignment. Em gestão de contratos, faça o upload e depois use **Contract → Set Terms**; preserve o ID se os termos falharem. Renove ou encerre usando o `updated_at` lido por Get.
 
 Para vários documentos, envie e aguarde cada PDF; depois use **Envelope → Estimate Cost → Create** com **Idempotency Key** estável e teto opcional `max_total_credits` (zero é válido). Salve o ID do envelope, aguarde cada signatário concluir seus documentos e baixe os artefatos disponíveis em ZIP. Para assinatura incorporada por Email/WhatsApp, cadastre uma origem permitida, crie a solicitação com `embedded: true` e use **Embedded Signing → Create Session**; carregue a URL de uso único no iframe em até cinco minutos. Biometria e certificado usam o fluxo hospedado. **Signer Document → Send Certified Copy** reenvia a cópia ao contato original após a certificação.
 
-Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. O limite de e-mails do plano gratuito pode manter um envio vencido como pendente com `next_attempt_at` por até sete dias; **Send Now** pode retornar `FreePlanEmailLimit` com `Retry-After`. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
+Em planos pagos, escolha **Automatic Reminders** diários ou semanais em Assignment Create ou defina `reminder` no JSON do envelope. Cada signatário que usa Email pode receber até cinco lembretes. Com seu código de acesso, ele pode usar **Set Language (Signer Side)** para mensagens futuras e **Stop Reminders (Signer Side)** para esta solicitação. Consulte falhas em **Get Notification History**. Os eventos de abertura são estimativas.
+
+Para limpeza, ative **Unassigned Only** em **Document → Delete**. A operação preserva documentos com solicitação de assinatura. Cancele agendamentos pendentes separadamente. Se o limite diário de e-mails retornar `429 FreePlanEmailLimit`, aguarde o prazo de `Retry-After` e confira o documento antes de tentar novamente.
+
+Criar um agendamento exige plano pago ou contrato ativo. Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. O limite de e-mails do plano gratuito pode manter um envio vencido como pendente com `next_attempt_at` por até sete dias; **Send Now** pode retornar `FreePlanEmailLimit` com `Retry-After`. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
 
 ## Assinafy Trigger
 
@@ -73,20 +79,21 @@ A URL sempre contém um token derivado da credencial. **Verify Signature** tamb�
 | Embedded Signing | List Origins, Add Origin, Update Origin, Remove Origin, Create Session |
 | Contract | List, Get, Get Related, Set Terms, Renew, Terminate |
 | Scheduled Send | Schedule Assignment, Schedule Envelope, List, Cancel, Send Now |
-| Signer | Accept Terms (Signer Side), Confirm Data (Signer Side), Create, Delete, Download Signature (Signer Side), Find by Email, Get, Get Identity Verification (Signer Side), Get Self (Signer Side), List, Start Identity Verification (Signer Side), Update, Upload Signature (Signer Side), Verify Code (Signer Side) |
+| Signer | Accept Terms (Signer Side), Confirm Data (Signer Side), Create, Delete, Download Signature (Signer Side), Find by Email, Get, Get Identity Verification (Signer Side), Get Self (Signer Side), List, Set Language (Signer Side), Start Identity Verification (Signer Side), Stop Reminders (Signer Side), Update, Upload Signature (Signer Side), Verify Code (Signer Side) |
 | Assignment | Create, Decide Identity Review, Decline (Signer Side), Download Identity Review Image, Estimate Cost, Estimate Resend Cost, Get Identity Review, Get Sign Page, Get Signer Capacities, List, List WhatsApp Notifications, Resend Notification, Reset Expiration, Sign (Signer Side) |
 | Template | List, Get |
+| Team | Add Members, Create, Delete, Get Credential Reach, List, Move Contents, Move Document, Move Envelope, Remove Member, Set Credential Reach, Update |
 | Tag | Create, List, Update, Delete |
 | Field Definition | Create, List, Get, Update, Delete, Validate, Validate Multiple, List Types |
 | Signer Document | Get Current, List, Search, Sign Multiple, Decline Multiple, Download, Get Signing Theme, Download Signing Logo, Send Certified Copy, Download Certified Copy, Resend Certified Copy |
 | OAuth | Exchange Code, Refresh Token, Revoke Token, Get User Info, Get Metadata |
 | Authentication | Change Password, Complete Two-Factor Login, Confirm Authenticator Enrollment, Delete API Key, Get API Key (Masked), Link Social Login, List Two-Factor Methods, Login, Regenerate Recovery Codes, Remove Two-Factor Method, Request Password Reset, Reset Password, Social Login, Start Authenticator Enrollment |
-| Workspace | Create, Delete, Delete Logo, Download Logo, Get, Get Account Statistics, Get Current User, Get Notification Preferences, Get Notification Policy, Get Push Preferences, Get Usage, Get Theme, Get User Statistics, List, Update, Update Notification Preferences, Update Notification Policy, Update Push Preferences, Upload Logo |
+| Workspace | Create, Delete, Delete Logo, Download Logo, Get, Get Account Statistics, Get Current User, Get Identity, Get Notification Preferences, Get Notification Policy, Get Push Preferences, Get Usage, Get Theme, Get User Statistics, List, Update, Update Identity, Update Notification Preferences, Update Notification Policy, Update Push Preferences, Upload Logo |
 | Webhook | Create Endpoint, Delete Endpoint, Delete Endpoint by URL, Get Endpoint, Get Endpoint Signing Secret, Get Subscription, Inactivate Subscription, List Dispatches, List Endpoints, List Event Types, Register Subscription, Retry Dispatch, Rotate Endpoint Signing Secret, Test Endpoint, Update Endpoint |
 
 Novos nós usam a versão 2. Workflows existentes salvos com a versão 1 do nó mantêm **Authentication → Create API Key** por compatibilidade; a versão 2 não exibe nem executa a criação de chaves de API.
 
-O contrato completo de parâmetros, autenticação, endpoints, mídia, requisições, respostas, erros e payloads de webhook está em [docs/OPERATIONS.md](docs/OPERATIONS.md), em inglês. Listas geram um item n8n por registro; mutações que retornam arrays usam `{ "data": [...] }`; envelopes de sucesso são removidos; binários incluem metadados; cada saída permanece ligada à entrada original. HTTP 429 recebe no máximo três tentativas; outras falhas e mutações OAuth são executadas uma vez.
+O contrato completo de parâmetros, autenticação, endpoints, mídia, requisições, respostas, erros e payloads de webhook está em [docs/OPERATIONS.md](docs/OPERATIONS.md), em inglês. Listas geram um item n8n por registro; mutações que retornam arrays usam `{ "data": [...] }`; envelopes de sucesso são removidos; binários incluem metadados; cada saída permanece ligada à entrada original. Em caso de HTTP 429, o nó faz até três novas tentativas. Se a espera ultrapassar 30 segundos, o workflow recebe o erro. Outras falhas, sessões incorporadas e mutações de tokens OAuth não geram novas tentativas.
 
 ## Desenvolvimento
 

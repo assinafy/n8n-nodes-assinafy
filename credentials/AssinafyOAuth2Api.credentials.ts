@@ -36,7 +36,7 @@ export class AssinafyOAuth2Api implements ICredentialType {
 			type: 'string',
 			default: 'documents:read documents:write templates:read account:read offline_access',
 			description:
-				'Space-separated permissions registered for your application. Add webhooks:write here to register or inactivate webhooks through the action node. Request offline_access for automatic refresh. Add openid, profile or email only when needed.',
+				'Space-separated permissions registered for your application. Add webhooks:write here to register or inactivate webhooks through the action node. Use teams:read to list teams and teams:write to manage them. Request offline_access for automatic refresh. Add openid, profile or email only when needed.',
 		},
 		{
 			displayName: 'Auth URI Query Parameters',

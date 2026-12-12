@@ -172,7 +172,8 @@ export const assignmentDescription: INodeProperties[] = [
 		type: 'fixedCollection',
 		typeOptions: { multipleValues: true },
 		default: {},
-		description: 'Signers to add to the assignment',
+		description:
+			'Required for virtual assignments. Collect can infer signers from field placements.',
 		displayOptions: { show: showOnly(['create', 'estimateCost']) },
 		options: [
 			{
@@ -231,6 +232,19 @@ export const assignmentDescription: INodeProperties[] = [
 		displayOptions: { show: showOnly(['create']) },
 		options: [
 			maxTotalCreditsField,
+			{
+				displayName: 'Automatic Reminders',
+				name: 'reminder',
+				type: 'options',
+				default: '',
+				options: [
+					{ name: 'Daily', value: 'daily' },
+					{ name: 'None', value: '' },
+					{ name: 'Weekly', value: 'weekly' },
+				],
+				description:
+					'Paid plans only. Up to five email reminders per signer, charged like manual reminders.',
+			},
 			{
 				displayName: 'Message',
 				name: 'message',
@@ -594,7 +608,7 @@ function buildAssignmentBody(
 		signer?: SignerEntry[];
 	};
 	const signerEntries = signersParam.signer ?? [];
-	if (signerEntries.length === 0 && (!options.forEstimate || method === 'virtual')) {
+	if (signerEntries.length === 0 && method === 'virtual') {
 		throw new NodeOperationError(this.getNode(), 'At least one signer is required', {
 			itemIndex,
 		});
@@ -610,14 +624,26 @@ function buildAssignmentBody(
 	}
 	const signers: IDataObject[] = [];
 	for (const entry of signerEntries) {
-		if (
-			!options.forEstimate &&
-			entry.notification_methods &&
-			entry.notification_methods.length > 1
-		) {
+		if (entry.notification_methods && entry.notification_methods.length > 1) {
 			throw new NodeOperationError(
 				this.getNode(),
 				'Each signer supports at most one Notification Method',
+				{ itemIndex },
+			);
+		}
+		const verification = entry.verification_method || 'Email';
+		const channel = entry.notification_methods?.[0];
+		if (verification === 'Email' || verification === 'Whatsapp') {
+			if (channel && channel !== verification)
+				throw new NodeOperationError(
+					this.getNode(),
+					`${verification} verification requires ${verification} notification`,
+					{ itemIndex },
+				);
+		} else if (!options.forEstimate && entry.embedded) {
+			throw new NodeOperationError(
+				this.getNode(),
+				'Embedded signing requires Email or Whatsapp verification',
 				{ itemIndex },
 			);
 		}
@@ -648,12 +674,11 @@ function buildAssignmentBody(
 		if (additional.max_total_credits !== undefined)
 			body.max_total_credits = additional.max_total_credits;
 		if (additional.message) body.message = additional.message;
-		if (additional.expires_at) body.expires_at = additional.expires_at;
-		if (
-			Array.isArray(additional.copy_receivers) &&
-			(additional.copy_receivers as unknown[]).length > 0
-		) {
-			body.copy_receivers = additional.copy_receivers;
+		if (additional.reminder !== undefined && additional.reminder !== '')
+			body.reminder = additional.reminder;
+		if (additional.expires_at !== undefined) body.expires_at = additional.expires_at;
+		if (Array.isArray(additional.copy_receivers) && additional.copy_receivers.length > 0) {
+			body.copy_receiver_ids = additional.copy_receivers;
 		}
 	}
 

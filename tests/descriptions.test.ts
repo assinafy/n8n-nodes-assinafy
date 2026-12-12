@@ -127,7 +127,9 @@ describe('Resource Descriptions', () => {
 				'getIdentityVerification',
 				'getSelf',
 				'list',
+				'setLanguage',
 				'startIdentityVerification',
+				'stopReminders',
 				'update',
 				'uploadSignature',
 				'verifyCode',
@@ -190,6 +192,7 @@ describe('Resource Descriptions', () => {
 				'get',
 				'getAccountStats',
 				'getCurrentUser',
+				'getIdentity',
 				'getNotificationPolicy',
 				'getNotificationPreferences',
 				'getPushPreferences',
@@ -198,6 +201,7 @@ describe('Resource Descriptions', () => {
 				'getUserStats',
 				'list',
 				'update',
+				'updateIdentity',
 				'updateNotificationPolicy',
 				'updateNotificationPreferences',
 				'updatePushPreferences',
@@ -336,8 +340,9 @@ describe('Resource Descriptions', () => {
 				'socialLogin',
 				'startTotpEnrollment',
 			]);
-			const create = (authDescription.find((property) => property.name === 'operation')!
-				.options as any[]).find((option) => option.value === 'createApiKey');
+			const create = (
+				authDescription.find((property) => property.name === 'operation')!.options as any[]
+			).find((option) => option.value === 'createApiKey');
 			expect(create.displayOptions.show).toEqual({ '@version': [1] });
 			expect(NodeHelpers.displayParameter({}, create, { typeVersion: 1 }, null)).toBe(true);
 			expect(NodeHelpers.displayParameter({}, create, { typeVersion: 2 }, null)).toBe(false);
@@ -350,4 +355,30 @@ it.each(['filters', 'searchFilters'])('exposes the document envelope filter in %
 	expect(property.options).toEqual(
 		expect.arrayContaining([expect.objectContaining({ name: 'envelope_id', type: 'string' })]),
 	);
+});
+
+it.each([
+	['delete', 'refuse'],
+	['moveContents', 'team'],
+	['moveDocument', 'team'],
+	['moveEnvelope', 'team'],
+])('resolves the team destination and required ID for %s in n8n', (operation, expected) => {
+	const node = new Assinafy().description;
+	const resolve = (destination?: string) =>
+		NodeHelpers.getNodeParameters(
+			node.properties,
+			{
+				resource: 'team',
+				operation,
+				...(destination ? { destination } : {}),
+				destinationTeamId: 'target',
+			},
+			true,
+			false,
+			{ typeVersion: 2 },
+			node,
+		);
+	expect(resolve()?.destination).toBe(expected);
+	expect(resolve('team')?.destinationTeamId).toBe('target');
+	expect(resolve('workspace')).not.toHaveProperty('destinationTeamId');
 });

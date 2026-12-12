@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-12
+
+- Manage teams, membership, document and envelope visibility, and member credential reach.
+- Read and update workspace identity with an owner API key.
+- Set automatic reminders, choose a signer language and stop reminders for a request.
+- Subscribe to signing deadlines, reminders and invitation delivery, opening and failure events.
+- Send copy receiver IDs, infer collect signers from placed fields and validate notification channels and embedded verification methods.
+- Restrict document deletion to unassigned documents and return long rate-limit waits to the workflow.
+
 ## [1.13.2] - 2026-12-03
 
 - Add Assinafy action node version 2 for new workflows.

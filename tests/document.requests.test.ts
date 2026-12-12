@@ -610,3 +610,26 @@ describe('document request construction', () => {
 		expect(req.url).toBe(`${BASE}/accounts/acc_123/documents/doc_123/tags/tag_1`);
 	});
 });
+
+it('sends raw team IDs for upload and template creation, and omits them on estimates', async () => {
+	const { ctx, requests } = makeCtx({
+		teamId: ' a/b ',
+		templateId: 't',
+		templateSigners: { signer: [{ id: 's', role_id: 'r' }] },
+	});
+	await executeDocument.call(ctx, 0, 'upload');
+	expect(lastAuth(requests).body.get('team_id')).toBe('a/b');
+	await executeDocument.call(ctx, 0, 'createFromTemplate');
+	expect(lastAuth(requests).body.team_id).toBe('a/b');
+	await executeDocument.call(ctx, 0, 'estimateCostFromTemplate');
+	expect(lastAuth(requests).body).not.toHaveProperty('team_id');
+});
+
+it.each([true, false])(
+	'guards document deletion only when requested (%s)',
+	async (unassignedOnly) => {
+		const { ctx, requests } = makeCtx({ documentId: 'd', unassignedOnly });
+		await executeDocument.call(ctx, 0, 'delete');
+		expect(lastAuth(requests).qs).toEqual(unassignedOnly ? { unassigned_only: true } : undefined);
+	},
+);

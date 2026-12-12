@@ -43,6 +43,8 @@ const SELF_OPS = new Set([
 	'downloadSignature',
 	'getIdentityVerification',
 	'startIdentityVerification',
+	'setLanguage',
+	'stopReminders',
 ]);
 
 export const signerDescription: INodeProperties[] = [
@@ -89,9 +91,19 @@ export const signerDescription: INodeProperties[] = [
 			},
 			{ name: 'List', value: 'list', action: 'List signers' },
 			{
+				name: 'Set Language (Signer Side)',
+				value: 'setLanguage',
+				action: 'Set the signer language for signing and messages',
+			},
+			{
 				name: 'Start Identity Verification (Signer Side)',
 				value: 'startIdentityVerification',
 				action: 'Open a biometric verification session with signer consent',
+			},
+			{
+				name: 'Stop Reminders (Signer Side)',
+				value: 'stopReminders',
+				action: 'Stop automatic reminders for the signer request',
 			},
 			{ name: 'Update', value: 'update', action: 'Update a signer' },
 			{
@@ -242,18 +254,20 @@ export const signerDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		description: 'Per-signer access code (from the email/WhatsApp link)',
-		displayOptions: {
-			show: showOnly([
-				'getSelf',
-				'acceptTerms',
-				'verifyCode',
-				'confirmData',
-				'uploadSignature',
-				'downloadSignature',
-				'getIdentityVerification',
-				'startIdentityVerification',
-			]),
-		},
+		displayOptions: { show: showOnly([...SELF_OPS]) },
+	},
+	{
+		displayName: 'Language',
+		name: 'language',
+		type: 'options',
+		default: 'pt-BR',
+		required: true,
+		options: [
+			{ name: 'English', value: 'en' },
+			{ name: 'Portuguese (Brazil)', value: 'pt-BR' },
+		],
+		description: 'Saved for this signer and future requests in this workspace',
+		displayOptions: { show: showOnly(['setLanguage']) },
 	},
 	{
 		displayName: 'Biometric Processing Consent',
@@ -399,6 +413,21 @@ export async function executeSigner(
 			return wrap(await findByEmail.call(this, itemIndex, accountId));
 		case 'getSelf':
 			return wrap(await getSelf.call(this, itemIndex));
+		case 'setLanguage':
+		case 'stopReminders': {
+			const language = operation === 'setLanguage';
+			return wrap(
+				await assinafyApiRequest(this, {
+					method: 'PUT',
+					path: language ? '/signers/language' : '/signers/stop-reminders',
+					qs: { 'signer-access-code': requireAccessCode(this, itemIndex) },
+					skipAuth: true,
+					body: language
+						? { language: this.getNodeParameter('language', itemIndex) as string }
+						: undefined,
+				}),
+			);
+		}
 		case 'acceptTerms':
 			return wrap(await acceptTerms.call(this, itemIndex));
 		case 'verifyCode':
