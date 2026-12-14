@@ -12,6 +12,7 @@ import { authDescription } from '../nodes/Assinafy/resources/auth';
 import { tagDescription } from '../nodes/Assinafy/resources/tag';
 import { NodeHelpers, type INodeProperties } from 'n8n-workflow';
 import { Assinafy } from '../nodes/Assinafy/Assinafy.node';
+import { AssinafyTrigger } from '../nodes/AssinafyTrigger/AssinafyTrigger.node';
 import actionMetadata from '../nodes/Assinafy/Assinafy.node.json';
 import triggerMetadata from '../nodes/AssinafyTrigger/AssinafyTrigger.node.json';
 
@@ -48,9 +49,18 @@ describe('Resource Descriptions', () => {
 			'Whatsapp',
 		]);
 	});
-	it('keeps both codex node versions at 1.0', () => {
-		expect(actionMetadata.nodeVersion).toBe('1.0');
+	it('advertises the latest version of each node in its codex', () => {
+		expect(actionMetadata.nodeVersion).toBe('2.0');
 		expect(triggerMetadata.nodeVersion).toBe('1.0');
+	});
+
+	it('keeps Verify Signature as a required top-level toggle that defaults to off', () => {
+		const { properties } = new AssinafyTrigger().description;
+		expect(properties.find((p) => p.name === 'verifySignature')).toMatchObject({
+			type: 'boolean',
+			required: true,
+			default: false,
+		});
 	});
 
 	it('publishes action node versions 1 and 2', () => {

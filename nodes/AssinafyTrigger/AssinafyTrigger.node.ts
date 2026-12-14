@@ -89,6 +89,7 @@ export class AssinafyTrigger implements INodeType {
 				name: 'verifySignature',
 				type: 'boolean',
 				default: false,
+				required: true,
 				description:
 					'Whether to enable signing on the webhook endpoint and reject deliveries whose Standard Webhooks signature does not match the endpoint secret, or whose timestamp is more than five minutes old',
 			},

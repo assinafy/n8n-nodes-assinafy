@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-12-14
+
+- Set `nodeVersion` to `2.0` in the Assinafy action node's codex file.
+- Mark **Verify Signature** as a required trigger setting while keeping it off by default.
+
 ## [1.14.0] - 2026-12-12
 
 - Manage teams, membership, document and envelope visibility, and member credential reach.
