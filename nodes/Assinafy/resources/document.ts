@@ -17,6 +17,9 @@ import {
 import {
 	documentResourceLocator,
 	embeddedSignerField,
+	signAsField,
+	notificationMethodsField,
+	signingStepField,
 	maxTotalCreditsField,
 	idempotencyKeyField,
 	limitField,
@@ -168,7 +171,8 @@ export const documentDescription: INodeProperties[] = [
 		name: 'teamId',
 		type: 'string',
 		default: '',
-		description: 'Optional team for the new document. Leave empty for workspace visibility.',
+		description:
+			'Optional team for the new document. A team template assigns its own team. Otherwise leave empty for workspace visibility.',
 		displayOptions: { show: showOnly(['upload', 'createFromTemplate']) },
 	},
 	{
@@ -385,24 +389,8 @@ export const documentDescription: INodeProperties[] = [
 						default: '',
 						description: 'Full name for a signer created from Email. Ignored for Estimate Cost.',
 					},
-					{
-						displayName: 'Notification Methods',
-						name: 'notification_methods',
-						type: 'multiOptions',
-						default: [],
-						description:
-							'Leave empty to infer the channel from Verification Method. Choose one channel per signer when providing it.',
-						options: [
-							{
-								name: 'Email',
-								value: 'Email',
-							},
-							{
-								name: 'WhatsApp',
-								value: 'Whatsapp',
-							},
-						],
-					},
+					notificationMethodsField,
+					signAsField,
 					{
 						displayName: 'Role ID',
 						name: 'role_id',
@@ -419,15 +407,7 @@ export const documentDescription: INodeProperties[] = [
 						description:
 							'Existing signer ID. Takes precedence over Email; can be omitted for Estimate Cost.',
 					},
-					{
-						displayName: 'Step',
-						name: 'step',
-						type: 'number',
-						default: 0,
-						typeOptions: { minValue: 0 },
-						description:
-							'Optional signing order. Set every signer to a contiguous sequence starting at 1, or leave every signer at 0 to notify all at once.',
-					},
+					signingStepField,
 					{ ...verificationMethodField },
 					embeddedSignerField,
 					{
@@ -1066,6 +1046,7 @@ function buildTemplateSigners(
 				if (s.whatsapp_phone_number) entry.whatsapp_phone_number = s.whatsapp_phone_number;
 			}
 		}
+		if (s.sign_as !== undefined && s.sign_as !== '') entry.sign_as = s.sign_as;
 		if (s.verification_method) entry.verification_method = s.verification_method;
 		if (Array.isArray(s.notification_methods) && (s.notification_methods as unknown[]).length > 0) {
 			entry.notification_methods = s.notification_methods;

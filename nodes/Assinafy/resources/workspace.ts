@@ -216,6 +216,7 @@ export const workspaceDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showOnly(['update']) },
 		options: [
+			{ displayName: 'Name', name: 'name', type: 'string', default: '' },
 			{
 				displayName: 'Notification Sender',
 				name: 'notification_sender_type',
@@ -226,8 +227,15 @@ export const workspaceDescription: INodeProperties[] = [
 					{ name: 'Workspace', value: 'Account' },
 				],
 			},
-			{ displayName: 'Name', name: 'name', type: 'string', default: '' },
 			{ displayName: 'Primary Color', name: 'primary_color', type: 'color', default: '' },
+			{
+				displayName: 'Require Two-Factor Authentication',
+				name: 'require_mfa',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether members must use two-factor authentication in Assinafy apps. Enabling this requires an owner who already uses it. API keys and third-party OAuth are unaffected.',
+			},
 			{ displayName: 'Secondary Color', name: 'secondary_color', type: 'color', default: '' },
 		],
 	},

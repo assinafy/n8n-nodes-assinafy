@@ -136,3 +136,18 @@ describe('field request construction', () => {
 		expect(lastAuth(requests).url).toBe(`${BASE}/field-types`);
 	});
 });
+
+it('preserves choice labels and display when creating and updating fields', async () => {
+	const values = { choices: ['Yes, please', 'No'], display: 'radio' };
+	const { ctx, requests } = makeCtx({
+		fieldName: 'Options',
+		fieldType: 'choice',
+		fieldId: 'f',
+		additionalFields: values,
+		updateFields: values,
+	});
+	await executeField.call(ctx, 0, 'create');
+	expect(lastAuth(requests).body).toEqual({ name: 'Options', type: 'choice', ...values });
+	await executeField.call(ctx, 0, 'update');
+	expect(lastAuth(requests).body).toEqual(values);
+});

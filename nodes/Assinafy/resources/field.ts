@@ -19,6 +19,28 @@ import {
 
 const showOnly = showOnlyFor('field');
 
+const choiceFields: INodeProperties[] = [
+	{
+		displayName: 'Choices',
+		name: 'choices',
+		type: 'string',
+		default: [],
+		typeOptions: { multipleValues: true, multipleValueButtonText: 'Add Choice' },
+		description: 'For type choice, enter 2 to 20 distinct options of up to 100 characters each',
+	},
+	{
+		displayName: 'Display',
+		name: 'display',
+		type: 'options',
+		default: 'menu',
+		options: [
+			{ name: 'Menu', value: 'menu' },
+			{ name: 'Radio Buttons', value: 'radio' },
+		],
+		description: 'How to show the options for type choice',
+	},
+];
+
 export const fieldDescription: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -74,6 +96,7 @@ export const fieldDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showOnly(['create']) },
 		options: [
+			...choiceFields,
 			{
 				displayName: 'Regex',
 				name: 'regex',
@@ -143,6 +166,7 @@ export const fieldDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showOnly(['update']) },
 		options: [
+			...choiceFields,
 			{ displayName: 'Is Active', name: 'is_active', type: 'boolean', default: true },
 			{ displayName: 'Is Required', name: 'is_required', type: 'boolean', default: true },
 			{ displayName: 'Name', name: 'name', type: 'string', default: '' },

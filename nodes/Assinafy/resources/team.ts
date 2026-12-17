@@ -5,7 +5,7 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { documentResourceLocator } from '../shared/descriptions';
+import { documentResourceLocator, templateResourceLocator } from '../shared/descriptions';
 import {
 	assinafyApiRequest,
 	DELEGATED_CREDENTIAL_TYPE,
@@ -22,7 +22,7 @@ import {
 
 const showOnly = showOnlyFor('team');
 const reachOperations = ['getCredentialReach', 'setCredentialReach'];
-const moves = ['moveContents', 'moveDocument', 'moveEnvelope'];
+const moves = ['moveContents', 'moveDocument', 'moveEnvelope', 'moveTemplate'];
 
 export const teamDescription: INodeProperties[] = [
 	{
@@ -45,7 +45,7 @@ export const teamDescription: INodeProperties[] = [
 			{
 				name: 'Move Contents',
 				value: 'moveContents',
-				action: 'Move all documents and envelopes of a team',
+				action: 'Move all team content',
 			},
 			{ name: 'Move Document', value: 'moveDocument', action: 'Change the team of a document' },
 			{
@@ -53,6 +53,7 @@ export const teamDescription: INodeProperties[] = [
 				value: 'moveEnvelope',
 				action: 'Change the team of an envelope and its documents',
 			},
+			{ name: 'Move Template', value: 'moveTemplate', action: 'Change the team of a template' },
 			{
 				name: 'Remove Member',
 				value: 'removeMember',
@@ -84,6 +85,7 @@ export const teamDescription: INodeProperties[] = [
 		required: true,
 		displayOptions: { show: showOnly(['removeMember', ...reachOperations]) },
 	},
+	{ ...templateResourceLocator, displayOptions: { show: showOnly(['moveTemplate']) } },
 	{ ...documentResourceLocator, displayOptions: { show: showOnly(['moveDocument']) } },
 	{
 		displayName: 'Envelope ID',
@@ -100,7 +102,7 @@ export const teamDescription: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		description:
-			'Create or update with name (required on creation) and visibility (team or sender). Add Members takes user_ids. Set Credential Reach takes api_key and/or oauth_grants booleans. True grants access to every team. Credential reach requires an owner API key.',
+			'Create or update with name (required on creation) and visibility (team or sender). Add Members takes user_ids. Use a boolean for api_key and a map of grant IDs to booleans for oauth_grants. True grants access to every team. Credential reach requires an owner API key.',
 		displayOptions: { show: showOnly(['create', 'update', 'addMembers', 'setCredentialReach']) },
 	},
 	{
@@ -112,11 +114,12 @@ export const teamDescription: INodeProperties[] = [
 			{ name: 'Another Team', value: 'team' },
 			{ name: 'Whole Workspace', value: 'workspace' },
 		],
-		description: 'Moving to the whole workspace makes the documents visible to everyone in it',
+		description:
+			'Moving to the whole workspace makes the selected content visible to everyone in it',
 		displayOptions: { show: showOnly(moves) },
 	},
 	{
-		displayName: 'If Team Has Documents',
+		displayName: 'If Team Has Content',
 		name: 'destination',
 		type: 'options',
 		default: 'refuse',
@@ -203,7 +206,8 @@ export async function executeTeam(
 		case 'delete':
 		case 'moveContents':
 		case 'moveDocument':
-		case 'moveEnvelope': {
+		case 'moveEnvelope':
+		case 'moveTemplate': {
 			const deleting = operation === 'delete';
 			const destination = this.getNodeParameter(
 				'destination',
@@ -228,12 +232,14 @@ export async function executeTeam(
 						qs: { team_id: target ?? '' },
 					}),
 				);
-			const path =
-				operation === 'moveDocument'
-					? '/documents/' + id('documentId', 'Document ID') + '/team'
-					: operation === 'moveEnvelope'
-						? root + '/envelopes/' + id('envelopeId', 'Envelope ID') + '/team'
-						: team() + '/move';
+			let path: string;
+			if (operation === 'moveDocument')
+				path = '/documents/' + id('documentId', 'Document ID') + '/team';
+			else if (operation === 'moveEnvelope')
+				path = root + '/envelopes/' + id('envelopeId', 'Envelope ID') + '/team';
+			else if (operation === 'moveTemplate')
+				path = root + '/templates/' + id('templateId', 'Template ID') + '/team';
+			else path = team() + '/move';
 			return wrap(
 				await assinafyApiRequest(this, { method: 'PUT', path, body: { team_id: target } }),
 			);

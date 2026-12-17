@@ -21,14 +21,7 @@ describe('biometric identity verification', () => {
 			await executeAssignment.call(ctx, 0, operation);
 			expect(lastAuth(requests).body).toEqual({
 				method: 'virtual',
-				signers: [
-					operation === 'create'
-						? signer
-						: {
-								verification_method: signer.verification_method,
-								notification_methods: ['Whatsapp'],
-							},
-				],
+				signers: [signer],
 			});
 		},
 	);

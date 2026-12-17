@@ -61,6 +61,7 @@ export const templateDescription: INodeProperties[] = [
 				options: [
 					{ name: 'Any', value: '' },
 					{ name: 'Failed', value: 'failed' },
+					{ name: 'New', value: 'new' },
 					{ name: 'Processing', value: 'processing' },
 					{ name: 'Ready', value: 'ready' },
 					{ name: 'Uploaded', value: 'uploaded' },
@@ -75,7 +76,11 @@ export const templateDescription: INodeProperties[] = [
 				default: [],
 				description: 'Tag IDs to filter by. Assinafy returns templates that have all listed tags.',
 			},
-			{ ...sortField },
+			{
+				...sortField,
+				placeholder: 'e.g. -updated_at',
+				description: 'Sort by name or updated_at. Prefix with - for descending.',
+			},
 		],
 	},
 

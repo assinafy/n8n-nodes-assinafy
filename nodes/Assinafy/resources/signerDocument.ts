@@ -6,7 +6,12 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { assinafyApiRequest, executeListOperation } from '../shared/transport';
-import { authenticateWithField, limitField, returnAllField } from '../shared/descriptions';
+import {
+	authenticateWithField,
+	scrolledToEndField,
+	limitField,
+	returnAllField,
+} from '../shared/descriptions';
 import {
 	asArray,
 	cleanQs,
@@ -15,6 +20,7 @@ import {
 	parseStringList,
 	requireAccessCode,
 	requireDeclineReason,
+	signatureQuery,
 	resolveSignerRouteAuth,
 	showOnly as showOnlyFor,
 	wrap,
@@ -193,7 +199,7 @@ export const signerDocumentDescription: INodeProperties[] = [
 		],
 	},
 
-	// signMultiple / declineMultiple
+	{ ...scrolledToEndField, displayOptions: { show: showOnly(['signMultiple']) } },
 	{
 		displayName: 'Document IDs (CSV)',
 		name: 'documentIds',
@@ -360,7 +366,7 @@ async function listDocuments(
 }
 
 async function signMultiple(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
-	const code = requireAccessCode(this, itemIndex);
+	const qs = signatureQuery(this, itemIndex);
 	const csv = this.getNodeParameter('documentIds', itemIndex) as string;
 	const ids = parseStringList(csv);
 	if (ids.length === 0) {
@@ -371,7 +377,7 @@ async function signMultiple(this: IExecuteFunctions, itemIndex: number): Promise
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'PUT',
 		path: '/signers/documents/sign-multiple',
-		qs: { 'signer-access-code': code },
+		qs,
 		body: { document_ids: ids },
 		skipAuth: true,
 	});

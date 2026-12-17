@@ -103,3 +103,18 @@ describe('tag request construction', () => {
 		expect(requests).toHaveLength(0);
 	});
 });
+
+it('creates a tag and deletes only the selected ID without forcing detachment', async () => {
+	const { ctx, requests } = makeCtx({ name: 'Legal', color: '#AABBCC', tagId: 'a/b' });
+	await executeTag.call(ctx, 0, 'create');
+	expect(lastAuth(requests)).toMatchObject({
+		method: 'POST',
+		body: { name: 'Legal', color: 'aabbcc' },
+	});
+	await executeTag.call(ctx, 0, 'delete');
+	expect(lastAuth(requests)).toMatchObject({
+		method: 'DELETE',
+		url: 'https://api.assinafy.com.br/v1/accounts/acc_123/tags/a%2Fb',
+	});
+	expect(lastAuth(requests).qs).toBeUndefined();
+});

@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-17
+
+- Move templates between teams and the whole workspace, and filter templates by New status.
+- Set signer capacities on template roles and include signer IDs, signing order and embedded settings in assignment estimates.
+- Require a scroll declaration when creating an assignment and submit signer confirmations for individual or bulk signing.
+- Send the required empty JSON array for virtual signatures in n8n.
+- Configure choice fields as menus or radio buttons and manage the workspace two-factor authentication requirement.
+
 ## [1.14.1] - 2026-12-14
 
 - Set `nodeVersion` to `2.0` in the Assinafy action node's codex file.

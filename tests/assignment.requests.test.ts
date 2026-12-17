@@ -153,7 +153,7 @@ describe('assignment request construction', () => {
 		expect(requests).toHaveLength(0);
 	});
 
-	it('omits create-only signer IDs and steps from cost estimates', async () => {
+	it('includes signer IDs and steps in cost estimates', async () => {
 		const { ctx, requests } = makeCtx({
 			documentId: 'doc_1',
 			method: 'virtual',
@@ -163,7 +163,7 @@ describe('assignment request construction', () => {
 						id: 'sig_1',
 						verification_method: 'Whatsapp',
 						notification_methods: ['Whatsapp'],
-						step: 3,
+						step: 1,
 					},
 				],
 			},
@@ -171,7 +171,14 @@ describe('assignment request construction', () => {
 		await executeAssignment.call(ctx as any, 0, 'estimateCost');
 		expect(lastAuth(requests).body).toEqual({
 			method: 'virtual',
-			signers: [{ verification_method: 'Whatsapp', notification_methods: ['Whatsapp'] }],
+			signers: [
+				{
+					id: 'sig_1',
+					step: 1,
+					verification_method: 'Whatsapp',
+					notification_methods: ['Whatsapp'],
+				},
+			],
 		});
 	});
 
@@ -355,7 +362,8 @@ describe('assignment request construction', () => {
 			signItems: '[]',
 		});
 		await executeAssignment.call(ctx as any, 0, 'sign');
-		expect(lastPublic(requests).body).toEqual([]);
+		expect(lastPublic(requests).body).toEqual(Buffer.from('[]'));
+		expect(lastPublic(requests).headers).toMatchObject({ 'Content-Type': 'application/json' });
 	});
 
 	it('rejects a non-array sign payload before making a request', async () => {
@@ -501,3 +509,15 @@ it.each(['IdDocumentFaceMatchBasic', 'DigitalCertificate'])(
 		expect(requests).toHaveLength(0);
 	},
 );
+
+it('allows a single certificate signer acting in two capacities in the same step', async () => {
+	const signer = ['Sign', 'Witness'].map((sign_as) => ({
+		id: 's',
+		sign_as,
+		verification_method: 'DigitalCertificate',
+		step: 1,
+	}));
+	const { ctx, requests } = makeCtx({ documentId: 'd', signers: { signer } });
+	await executeAssignment.call(ctx, 0, 'estimateCost');
+	expect(lastAuth(requests).body.signers).toEqual(signer);
+});

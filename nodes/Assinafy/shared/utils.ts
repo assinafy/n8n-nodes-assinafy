@@ -151,6 +151,12 @@ export function requireAccessCode(ctx: IExecuteFunctions, itemIndex: number): st
 	return code;
 }
 
+export function signatureQuery(ctx: IExecuteFunctions, itemIndex: number): IDataObject {
+	const qs: IDataObject = { 'signer-access-code': requireAccessCode(ctx, itemIndex) };
+	if (ctx.getNodeParameter('scrolledToEnd', itemIndex, false) === true) qs.scrolled_to_end = true;
+	return qs;
+}
+
 export type SignerRouteAuth = 'signerAccessCode' | 'workspaceCredentials';
 
 /**
@@ -292,13 +298,20 @@ export function validateSigningSteps(
 /** Digital-certificate signers cannot share a signing step with another signer. */
 export function validateDigitalCertificateSteps(
 	ctx: IExecuteFunctions,
-	signers: Array<{ step?: number | string; verification_method?: unknown }>,
+	signers: Array<{ id?: string; step?: number | string; verification_method?: unknown }>,
 	itemIndex: number,
 ): void {
 	for (const signer of signers) {
 		if (signer.verification_method !== 'DigitalCertificate') continue;
 		const step = Number(signer.step ?? 0);
-		if (signers.filter((candidate) => Number(candidate.step ?? 0) === step).length > 1) {
+		if (
+			signers.some(
+				(candidate) =>
+					candidate !== signer &&
+					Number(candidate.step ?? 0) === step &&
+					(!signer.id || candidate.id !== signer.id),
+			)
+		) {
 			throw new NodeOperationError(
 				ctx.getNode(),
 				'Digital Certificate signers must be alone in their signing step',

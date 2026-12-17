@@ -8,7 +8,7 @@ Community n8n nodes for [Assinafy](https://assinafy.com.br): documents, contract
 
 In self-hosted n8n, open **Settings → Community Nodes → Install**, enter `@assinafy/n8n-nodes-assinafy`, and restart n8n if prompted. npmjs is the primary registry; GitHub Packages is only a mirror. n8n Cloud availability depends on n8n catalog approval.
 
-Use Node.js 26.15.0 LTS for development. The package runtime minimum is Node.js 24.21.0; the local runtime is pinned to n8n 2.42.4. Assinafy requires HTTPS with TLS 1.2 or newer.
+Use Node.js 26.15.1 LTS for development. The package runtime minimum is Node.js 24.21.0; the local runtime is pinned to n8n 2.42.4. Assinafy requires HTTPS with TLS 1.2 or newer.
 
 ## Credentials
 
@@ -19,7 +19,7 @@ Use OAuth2 for applications acting in one consented workspace.
 1. In the action node choose **Authentication → OAuth2** and create an **Assinafy OAuth2 API** credential.
 2. Copy n8n's exact HTTPS callback URL. In Assinafy open **Integrações → Apps OAuth**, create an application, and register that callback.
 3. A confidential server app uses its Client ID and private Client Secret. A public client omits the secret. n8n handles Authorization Code, PKCE S256, encrypted token storage and refresh.
-4. Request only allowed scopes. Document flows use `documents:read documents:write account:read`; templates add `templates:read`; webhook changes add `webhooks:write`. Add `offline_access` for rotation and `openid profile email` only when identity claims are needed.
+4. Request only allowed scopes. Document flows use `documents:read documents:write account:read`; listing templates adds `templates:read`. For estimates, document creation from templates or **Team → Move Template**, add `templates:write`. To manage webhooks, add `webhooks:write`. Add `offline_access` for rotation and `openid profile email` only when identity claims are needed.
 5. Leave **Account ID** empty to discover the one workspace selected during consent, or enter that workspace ID. Use `teams:read` to list teams and `teams:write` with owner consent to manage them. Workspace identity and member credential reach require an owner API key.
 6. Test with **Workspace → List**. Access tokens last one hour; each refresh rotates the refresh token for another 30 days. A credential idle for 30 days must reconnect.
 
@@ -27,7 +27,7 @@ The OAuth resource exposes raw exchange, refresh, revocation, UserInfo and prote
 
 ### API key
 
-Use **Assinafy API** for owner/admin routes, the Trigger, signing-secret reads, biometric review evidence/decisions, sandbox access or custom loopback fixtures. Configure the API key, default Account ID and Production, Sandbox or a validated custom `/v1` URL. The key is sent only as `X-Api-Key`. Store returned API keys, OAuth tokens, signer codes, capture URLs and webhook secrets only in protected credential storage.
+Use **Assinafy API** for owner/admin routes, the Trigger, signing-secret reads, biometric review evidence/decisions, sandbox access or custom loopback fixtures. Configure the API key, default Account ID and Production, Sandbox or a validated custom `/v1` URL. The key is sent only as `X-Api-Key`. An owner who already uses two-factor authentication can require it for members in Assinafy apps through **Workspace → Update → Require Two-Factor Authentication**. Store returned API keys, OAuth tokens, signer codes, capture URLs and webhook secrets only in protected credential storage.
 
 ## Signing methods and notifications
 
@@ -40,9 +40,13 @@ Use **Assinafy API** for owner/admin routes, the Trigger, signing-secret reads, 
 
 One notification method is allowed per signer. Estimate cost and confirm available resources before creating an assignment. Signer access codes arrive in notifications; document URLs do not contain them, and workflows must never derive or fabricate them.
 
+Use **Sign As** to specify a capacity on an assignment, template role or envelope signer. If one contact signs a direct assignment in two capacities, include the same ID twice with distinct capacities and matching methods, step and embedded setting. Use the same rows for the estimate and creation. The signer receives one invitation.
+
+For a **Field Definition** of type `choice`, supply 2–20 **Choices** and choose a menu or radio buttons. To require a scroll declaration, select **Require Scroll to End** on Assignment Create. Read the setting with **Get Sign Page → Expand Scroll Requirement**. Enable **Scrolled to End** on Sign or Sign Multiple only after the signer confirms reaching the end of every document in that request.
+
 ## Complete document flow
 
-1. **Document → Upload** a non-empty PDF up to 25 MB and persist its ID. Set **Team ID** on Upload or Create From Template to restrict visibility. Without a team, everyone in the workspace can see it.
+1. **Document → Upload** a non-empty PDF up to 25 MB and persist its ID. Set **Team ID** on Upload or Create From Template to restrict visibility. A team template assigns its own team to future documents. Documents without a team are workspace-visible.
 2. **Document → Wait Until Ready** until metadata is ready. This does not promise that a certified artifact exists.
 3. **Signer → Create** or reuse a signer. Add email/WhatsApp and `government_id` required by the chosen method.
 4. **Assignment → Estimate Cost**; stop when resources or plan features are insufficient.
@@ -80,7 +84,7 @@ The URL always carries a credential-derived token. **Verify Signature** also ena
 | Signer | Accept Terms (Signer Side), Confirm Data (Signer Side), Create, Delete, Download Signature (Signer Side), Find by Email, Get, Get Identity Verification (Signer Side), Get Self (Signer Side), List, Set Language (Signer Side), Start Identity Verification (Signer Side), Stop Reminders (Signer Side), Update, Upload Signature (Signer Side), Verify Code (Signer Side) |
 | Assignment | Create, Decide Identity Review, Decline (Signer Side), Download Identity Review Image, Estimate Cost, Estimate Resend Cost, Get Identity Review, Get Sign Page, Get Signer Capacities, List, List WhatsApp Notifications, Resend Notification, Reset Expiration, Sign (Signer Side) |
 | Template | List, Get |
-| Team | Add Members, Create, Delete, Get Credential Reach, List, Move Contents, Move Document, Move Envelope, Remove Member, Set Credential Reach, Update |
+| Team | Add Members, Create, Delete, Get Credential Reach, List, Move Contents, Move Document, Move Envelope, Move Template, Remove Member, Set Credential Reach, Update |
 | Tag | Create, List, Update, Delete |
 | Field Definition | Create, List, Get, Update, Delete, Validate, Validate Multiple, List Types |
 | Signer Document | Get Current, List, Search, Sign Multiple, Decline Multiple, Download, Get Signing Theme, Download Signing Logo, Send Certified Copy, Download Certified Copy, Resend Certified Copy |

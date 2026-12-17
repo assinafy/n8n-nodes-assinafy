@@ -15,6 +15,10 @@ import {
 import {
 	assignmentIdField,
 	embeddedSignerField,
+	signAsField,
+	notificationMethodsField,
+	signingStepField,
+	scrolledToEndField,
 	maxTotalCreditsField,
 	documentResourceLocator,
 	limitField,
@@ -30,6 +34,7 @@ import {
 	parseBinaryResponse,
 	requireAccessCode,
 	requireDeclineReason,
+	signatureQuery,
 	showOnly as showOnlyFor,
 	validateDigitalCertificateMethod,
 	validateDigitalCertificateSteps,
@@ -190,35 +195,9 @@ export const assignmentDescription: INodeProperties[] = [
 					},
 					{ ...verificationMethodField },
 					embeddedSignerField,
-					{
-						displayName: 'Sign As',
-						name: 'sign_as',
-						type: 'string',
-						default: '',
-						description:
-							'Optional signer capacity, for example Witness or LegalRepresentative. See the operation reference for all accepted values. Omit for ordinary signing; fixed after creation.',
-					},
-					{
-						displayName: 'Notification Methods',
-						name: 'notification_methods',
-						type: 'multiOptions',
-						default: [],
-						description:
-							'Leave empty to infer the channel from Verification Method. Choose one channel per signer when providing it.',
-						options: [
-							{ name: 'Email', value: 'Email' },
-							{ name: 'WhatsApp', value: 'Whatsapp' },
-						],
-					},
-					{
-						displayName: 'Step',
-						name: 'step',
-						type: 'number',
-						default: 0,
-						typeOptions: { minValue: 0 },
-						description:
-							'Optional signing order. Set every signer to a contiguous sequence starting at 1, or leave every signer at 0 to notify all at once.',
-					},
+					signAsField,
+					notificationMethodsField,
+					signingStepField,
 				],
 			},
 		],
@@ -231,7 +210,6 @@ export const assignmentDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showOnly(['create']) },
 		options: [
-			maxTotalCreditsField,
 			{
 				displayName: 'Automatic Reminders',
 				name: 'reminder',
@@ -246,12 +224,12 @@ export const assignmentDescription: INodeProperties[] = [
 					'Paid plans only. Up to five email reminders per signer, charged like manual reminders.',
 			},
 			{
-				displayName: 'Message',
-				name: 'message',
+				displayName: 'Copy Receivers',
+				name: 'copy_receivers',
 				type: 'string',
-				typeOptions: { rows: 3 },
-				default: '',
-				description: 'Message shown to the signer(s) in the invite',
+				typeOptions: { multipleValues: true, multipleValueButtonText: 'Add Signer ID' },
+				default: [],
+				description: 'Signer IDs that should receive a copy of the document without signing',
 			},
 			{
 				displayName: 'Expires At',
@@ -260,13 +238,21 @@ export const assignmentDescription: INodeProperties[] = [
 				default: '',
 				description: 'ISO8601 date at which the assignment expires',
 			},
+			maxTotalCreditsField,
 			{
-				displayName: 'Copy Receivers',
-				name: 'copy_receivers',
+				displayName: 'Message',
+				name: 'message',
 				type: 'string',
-				typeOptions: { multipleValues: true, multipleValueButtonText: 'Add Signer ID' },
-				default: [],
-				description: 'Signer IDs that should receive a copy of the document without signing',
+				typeOptions: { rows: 3 },
+				default: '',
+				description: 'Message shown to the signer(s) in the invite',
+			},
+			{
+				displayName: 'Require Scroll to End',
+				name: 'require_scroll_to_end',
+				type: 'boolean',
+				default: false,
+				description: 'Whether each signer must declare scrolling to the end before signing',
 			},
 		],
 	},
@@ -401,6 +387,13 @@ export const assignmentDescription: INodeProperties[] = [
 				description: 'Another document of the same envelope that this signer is on',
 			},
 			{
+				displayName: 'Expand Scroll Requirement',
+				name: 'expandScrollRequirement',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to include the scroll requirement while signer access is open',
+			},
+			{
 				displayName: 'Expand Envelope',
 				name: 'expandEnvelope',
 				type: 'boolean',
@@ -430,6 +423,10 @@ export const assignmentDescription: INodeProperties[] = [
 		displayOptions: { show: showOnly(['getSignPage']) },
 	},
 	{ ...assignmentIdField, displayOptions: { show: showOnly(['sign', 'decline']) } },
+	{
+		...scrolledToEndField,
+		displayOptions: { show: showOnly(['sign']) },
+	},
 	{
 		displayName: 'Items (JSON)',
 		name: 'signItems',
@@ -614,14 +611,12 @@ function buildAssignmentBody(
 		});
 	}
 	validateDigitalCertificateMethod(this, method, signerEntries, itemIndex);
-	if (!options.forEstimate) {
-		validateSigningSteps(
-			this,
-			signerEntries.map((entry) => entry.step),
-			itemIndex,
-		);
-		validateDigitalCertificateSteps(this, signerEntries, itemIndex);
-	}
+	validateSigningSteps(
+		this,
+		signerEntries.map((entry) => entry.step),
+		itemIndex,
+	);
+	validateDigitalCertificateSteps(this, signerEntries, itemIndex);
 	const signers: IDataObject[] = [];
 	for (const entry of signerEntries) {
 		if (entry.notification_methods && entry.notification_methods.length > 1) {
@@ -640,7 +635,7 @@ function buildAssignmentBody(
 					`${verification} verification requires ${verification} notification`,
 					{ itemIndex },
 				);
-		} else if (!options.forEstimate && entry.embedded) {
+		} else if (entry.embedded) {
 			throw new NodeOperationError(
 				this.getNode(),
 				'Embedded signing requires Email or Whatsapp verification',
@@ -653,9 +648,9 @@ function buildAssignmentBody(
 		if (entry.notification_methods && entry.notification_methods.length > 0) {
 			ref.notification_methods = entry.notification_methods;
 		}
-		if (!options.forEstimate && entry.id) ref.id = entry.id;
-		if (!options.forEstimate && entry.embedded !== undefined) ref.embedded = entry.embedded;
-		if (!options.forEstimate && entry.step && entry.step > 0) ref.step = entry.step;
+		if (entry.id) ref.id = entry.id;
+		if (entry.embedded !== undefined) ref.embedded = entry.embedded;
+		if (entry.step && entry.step > 0) ref.step = entry.step;
 		if (!options.forEstimate && !ref.id) {
 			throw new NodeOperationError(
 				this.getNode(),
@@ -671,6 +666,8 @@ function buildAssignmentBody(
 
 	if (!options.forEstimate) {
 		const additional = this.getNodeParameter('additionalFields', itemIndex, {}) as IDataObject;
+		if (additional.require_scroll_to_end !== undefined)
+			body.require_scroll_to_end = additional.require_scroll_to_end;
 		if (additional.max_total_credits !== undefined)
 			body.max_total_credits = additional.max_total_credits;
 		if (additional.message) body.message = additional.message;
@@ -789,7 +786,10 @@ async function getSignPage(this: IExecuteFunctions, itemIndex: number): Promise<
 	if (hasAcceptedTerms) qs.has_accepted_terms = true;
 	const options = this.getNodeParameter('signPageOptions', itemIndex, {}) as IDataObject;
 	if (options.document_id) qs.document_id = options.document_id;
-	if (options.expandEnvelope) qs.expand = 'envelope';
+	const expand = [];
+	if (options.expandEnvelope) expand.push('envelope');
+	if (options.expandScrollRequirement) expand.push('require_scroll_to_end');
+	if (expand.length) qs.expand = expand.join(',');
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'GET',
 		path: '/sign',
@@ -801,7 +801,7 @@ async function getSignPage(this: IExecuteFunctions, itemIndex: number): Promise<
 async function signAssignment(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
 	const documentId = extractDocumentId.call(this, itemIndex);
 	const assignmentId = extractRequiredId(this, 'assignmentId', 'Assignment ID', itemIndex);
-	const code = requireAccessCode(this, itemIndex);
+	const qs = signatureQuery(this, itemIndex);
 	const raw = this.getNodeParameter('signItems', itemIndex, '[]') as unknown;
 	const items = parseJsonParam(this, raw, 'Items', itemIndex);
 	if (!Array.isArray(items)) {
@@ -812,7 +812,7 @@ async function signAssignment(this: IExecuteFunctions, itemIndex: number): Promi
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/documents/${documentId}/assignments/${assignmentId}`,
-		qs: { 'signer-access-code': code },
+		qs,
 		body: items as IDataObject[],
 		skipAuth: true,
 	});

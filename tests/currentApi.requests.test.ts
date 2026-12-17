@@ -339,7 +339,7 @@ it('sends a webhook test to exactly the selected endpoint', async () => {
 		url: `${base}/accounts/acc_123/webhooks/endpoints/endpoint%2Fa/test`,
 	});
 });
-it('preserves zero credit ceilings and embedded=false in assignment creation, excluding them from estimation', async () => {
+it('preserves embedded=false and only applies credit ceilings on creation', async () => {
 	const { ctx, requests } = makeCtx({
 		documentId: 'doc',
 		signers: { signer: [{ id: 's', embedded: false }] },
@@ -352,7 +352,10 @@ it('preserves zero credit ceilings and embedded=false in assignment creation, ex
 		max_total_credits: 0,
 	});
 	await executeAssignment.call(ctx, 0, 'estimateCost');
-	expect(lastAuth(requests).body).toEqual({ method: 'virtual', signers: [{}] });
+	expect(lastAuth(requests).body).toEqual({
+		method: 'virtual',
+		signers: [{ id: 's', embedded: false }],
+	});
 });
 it('preserves template credit ceilings, embedded signers and idempotency keys', async () => {
 	const { ctx, requests } = makeCtx({
@@ -538,3 +541,88 @@ it.each(['downloadPage', 'downloadThumbnail'])(
 		expect(requests).toHaveLength(1);
 	},
 );
+
+it.each([true, false])(
+	'sets the assignment scroll requirement to %s only on creation',
+	async (require_scroll_to_end) => {
+		const signer = ['Sign', 'Witness'].map((sign_as) => ({
+			id: 's',
+			sign_as,
+			embedded: true,
+			step: 1,
+		}));
+		const { ctx, requests } = makeCtx({
+			...ids,
+			signers: { signer },
+			additionalFields: { require_scroll_to_end },
+		});
+		await executeAssignment.call(ctx, 0, 'estimateCost');
+		expect(lastAuth(requests).body).toEqual({ method: 'virtual', signers: signer });
+		await executeAssignment.call(ctx, 0, 'create');
+		expect(lastAuth(requests).body).toEqual({
+			method: 'virtual',
+			signers: signer,
+			require_scroll_to_end,
+		});
+	},
+);
+
+it.each([true, false, 'false'])(
+	'only declares scrolling on explicit confirmation (%s)',
+	async (scrolledToEnd) => {
+		const { ctx, requests } = makeCtx({
+			...ids,
+			signerAccessCode: 'code',
+			scrolledToEnd,
+			documentIds: 'a,b',
+			signPageOptions: { expandEnvelope: true, expandScrollRequirement: true },
+		});
+		await executeAssignment.call(ctx, 0, 'getSignPage');
+		expect(lastPublic(requests).qs).toEqual({
+			'signer-access-code': 'code',
+			expand: 'envelope,require_scroll_to_end',
+		});
+		const expected = {
+			'signer-access-code': 'code',
+			...(scrolledToEnd === true ? { scrolled_to_end: true } : {}),
+		};
+		await executeAssignment.call(ctx, 0, 'sign');
+		expect(lastPublic(requests).qs).toEqual(expected);
+		await executeSignerDocument.call(ctx, 0, 'signMultiple');
+		expect(lastPublic(requests).qs).toEqual(expected);
+	},
+);
+
+it.each(['createFromTemplate', 'estimateCostFromTemplate'])(
+	'includes role capacity on %s',
+	async (operation) => {
+		const { ctx, requests } = makeCtx({
+			templateId: 't',
+			templateSigners: { signer: [{ role_id: 'r', id: 's', sign_as: 'Witness' }] },
+		});
+		await executeDocument.call(ctx, 0, operation);
+		expect(lastAuth(requests).body.signers).toEqual([
+			{
+				role_id: 'r',
+				sign_as: 'Witness',
+				...(operation === 'createFromTemplate' ? { id: 's' } : {}),
+			},
+		]);
+	},
+);
+
+it('preserves an explicit false workspace MFA policy', async () => {
+	const { ctx, requests } = makeCtx({ workspaceId: 'a', updateFields: { require_mfa: false } });
+	await executeWorkspace.call(ctx, 0, 'update');
+	expect(lastAuth(requests).body).toEqual({ require_mfa: false });
+});
+
+it('appends document tags by name', async () => {
+	const { ctx, requests } = makeCtx({ ...ids, tagNames: ['Legal'] });
+	await executeDocument.call(ctx, 0, 'appendTags');
+	expect(lastAuth(requests)).toMatchObject({
+		method: 'POST',
+		url: base + '/accounts/acc_123/documents/doc%2Fa%3F/tags',
+		body: { tags: ['Legal'] },
+	});
+});

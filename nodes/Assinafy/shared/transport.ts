@@ -136,6 +136,10 @@ function buildHttpOptions(
 		const body = options.body;
 		if (body instanceof FormData) {
 			requestOptions.body = body as unknown as IDataObject;
+		} else if (Array.isArray(body) && body.length === 0) {
+			// n8n drops empty arrays unless the required JSON body is already serialized.
+			requestOptions.body = Buffer.from('[]');
+			requestOptions.headers = { ...requestOptions.headers, 'Content-Type': 'application/json' };
 		} else if (Buffer.isBuffer(body) || body instanceof URLSearchParams) {
 			requestOptions.body = body;
 		} else {

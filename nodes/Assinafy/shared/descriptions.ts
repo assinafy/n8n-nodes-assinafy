@@ -225,6 +225,47 @@ export const authenticateWithField = (
 	],
 });
 
+export const signAsField: INodeProperties = {
+	displayName: 'Sign As',
+	name: 'sign_as',
+	type: 'string',
+	default: '',
+	description:
+		'Optional signer capacity, for example Witness or LegalRepresentative. See the operation reference for all accepted values. Omit for ordinary signing; fixed after creation.',
+};
+
+export const notificationMethodsField: INodeProperties = {
+	displayName: 'Notification Methods',
+	name: 'notification_methods',
+	type: 'multiOptions',
+	default: [],
+	description:
+		'Leave empty to infer the channel from Verification Method. Choose one channel per signer when providing it.',
+	options: [
+		{ name: 'Email', value: 'Email' },
+		{ name: 'WhatsApp', value: 'Whatsapp' },
+	],
+};
+
+export const signingStepField: INodeProperties = {
+	displayName: 'Step',
+	name: 'step',
+	type: 'number',
+	default: 0,
+	typeOptions: { minValue: 0 },
+	description:
+		'Optional signing order. Set every signer to a contiguous sequence starting at 1, or leave every signer at 0 to notify all at once.',
+};
+
+export const scrolledToEndField: INodeProperties = {
+	displayName: 'Scrolled to End',
+	name: 'scrolledToEnd',
+	type: 'boolean',
+	default: false,
+	description:
+		'Whether the signer has declared scrolling to the end of every document in this request. Enable only after the signer confirms this.',
+};
+
 export const embeddedSignerField: INodeProperties = {
 	displayName: 'Embedded',
 	name: 'embedded',

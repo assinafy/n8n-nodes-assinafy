@@ -4,7 +4,13 @@ import { makeCtx, lastAuth } from './helpers';
 
 const root = 'https://api.assinafy.com.br/v1/accounts/acc_123';
 const team = '/teams/a%2Fb';
-const params = { teamId: 'a/b', userId: 'member?', documentId: 'd/1', envelopeId: 'e/1' };
+const params = {
+	teamId: 'a/b',
+	userId: 'member?',
+	documentId: 'd/1',
+	envelopeId: 'e/1',
+	templateId: 't/1',
+};
 
 it('lists teams through the action node with OAuth and item pairing', async () => {
 	const response = [{ id: 'one' }, { id: 'two' }];
@@ -50,6 +56,7 @@ it.each(['getCredentialReach', 'setCredentialReach'])(
 it.each([
 	['moveDocument', 'https://api.assinafy.com.br/v1/documents/d%2F1/team'],
 	['moveContents', root + team + '/move'],
+	['moveTemplate', root + '/templates/t%2F1/team'],
 	['moveEnvelope', root + '/envelopes/e%2F1/team'],
 ])('requires an explicit team or workspace for %s', async (operation, url) => {
 	const { ctx, requests } = makeCtx({ ...params, destinationTeamId: '  ' });
