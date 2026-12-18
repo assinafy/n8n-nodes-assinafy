@@ -8,6 +8,10 @@ import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { scheduledSendDescription, executeScheduledSend } from './resources/scheduledSend';
 import { documentDescription, executeDocument } from './resources/document';
+import {
+	documentRetentionDescription,
+	executeDocumentRetention,
+} from './resources/documentRetention';
 import { envelopeDescription, executeEnvelope } from './resources/envelope';
 import { embeddedSigningDescription, executeEmbeddedSigning } from './resources/embeddedSigning';
 import { contractDescription, executeContract } from './resources/contract';
@@ -78,6 +82,7 @@ export class Assinafy implements INodeType {
 					{ name: 'Authentication', value: 'auth' },
 					{ name: 'Contract', value: 'contract' },
 					{ name: 'Document', value: 'document' },
+					{ name: 'Document Retention', value: 'documentRetention' },
 					{ name: 'Embedded Signing', value: 'embeddedSigning' },
 					{ name: 'Envelope', value: 'envelope' },
 					{ name: 'Field Definition', value: 'field' },
@@ -93,6 +98,7 @@ export class Assinafy implements INodeType {
 				],
 			},
 			...documentDescription,
+			...documentRetentionDescription,
 			...scheduledSendDescription,
 			...contractDescription,
 			...envelopeDescription,
@@ -142,6 +148,9 @@ export class Assinafy implements INodeType {
 						break;
 					case 'contract':
 						result = await executeContract.call(this, i, operation);
+						break;
+					case 'documentRetention':
+						result = await executeDocumentRetention.call(this, i, operation);
 						break;
 					case 'document':
 						result = await executeDocument.call(this, i, operation);

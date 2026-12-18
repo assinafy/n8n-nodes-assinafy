@@ -70,6 +70,14 @@ Para limpeza, ative **Unassigned Only** em **Document → Delete**. A operação
 
 Criar um agendamento exige plano pago ou contrato ativo. Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. O limite de e-mails do plano gratuito pode manter um envio vencido como pendente com `next_attempt_at` por até sete dias; **Send Now** pode retornar `FreePlanEmailLimit` com `Retry-After`. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
 
+## Retenção de documentos e avisos por e-mail
+
+Use uma chave de API de proprietário em **Document Retention**. Comece com **Get Period** e **Get Document Status**. Nos planos elegíveis, **Set Period** também se aplica a documentos já finalizados. **Keep Document** exclui o documento permanentemente da regra de retenção. Os proprietários recebem um aviso com pelo menos sete dias de antecedência.
+
+**Desativar a retenção não impede a exclusão definitiva de documentos já ocultos.** Use **List Hidden Documents** e passe o `id` retornado para **Restore Document** antes do início da exclusão, normalmente 30 dias após a ocultação. A restauração também impede novas ocultações por retenção. A verificação por hash pode confirmar a autenticidade mesmo após a exclusão. Consulte `erased_at` antes de contar com a disponibilidade do arquivo.
+
+Em **Document → Search → Search Filters → Expand → Awaiting Certification**, identifique documentos já assinados por todos que aguardam certificação. Para configurar os avisos mensais de uso do plano gratuito, use uma chave de API e selecione **Plan Limit Near** ou **Plan Limit Reached** em **Workspace → Update Notification Preferences**.
+
 ## Assinafy Trigger
 
 A ativação cria ou atualiza somente o endpoint deste workflow; a desativação remove somente esse endpoint. Uma conta comporta um endpoint, ou até três em planos pagos. Em ambientes antigos, o Trigger usa a assinatura única.
@@ -81,6 +89,7 @@ A URL sempre contém um token derivado da credencial. **Verify Signature** tamb�
 | Recurso | Operações |
 | --- | --- |
 | Document | Append Tags, Cancel, Create From Template, Delete, Detach Tag, Download Artifact, Download Page, Download Thumbnail, Estimate Cost From Template, Get, Get Activities, Get Notification History, Get Public Info, Get Signing Progress, List, List Statuses, List Tags, List Watchers, Rename, Replace Tags, Search, Send Public Token, Set Watchers, Upload, Verify, Wait Until Ready |
+| Document Retention | Get Document Status, Get Period, Keep Document, List Hidden Documents, Restore Document, Set Period |
 | Envelope | Create, Estimate Cost, List, Get, Update, Delete, Cancel, Add Document, Remove Document, Get Activities, Resend Notification, Estimate Resend Cost, Download |
 | Embedded Signing | List Origins, Add Origin, Update Origin, Remove Origin, Create Session |
 | Contract | List, Get, Get Related, Set Terms, Renew, Terminate |

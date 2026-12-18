@@ -10,10 +10,14 @@ it.each([
 ])('%s preserves the entire creation body', async (operation, path) => {
 	const body = {
 		send_at: '2027-01-02T12:00:00-03:00',
-		expires_at: null,
-		max_total_credits: 0,
+		...(operation === 'scheduleAssignment'
+			? { method: 'virtual', expires_at: null, require_scroll_to_end: false }
+			: {
+					name: 'Fixture',
+					max_total_credits: 0,
+					documents: [{ id: 'doc/a?', signer_ids: ['signer'] }],
+				}),
 		signers: [{ id: 'signer', embedded: false, sign_as: 'Witness' }],
-		documents: [{ id: 'doc/a?', signer_ids: ['signer'] }],
 	};
 	const { ctx, requests } = makeCtx({
 		documentId: 'doc/a?',

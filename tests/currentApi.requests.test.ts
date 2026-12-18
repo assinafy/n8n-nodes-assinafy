@@ -92,13 +92,19 @@ describe('Envelope', () => {
 	])(
 		'%s preserves complete JSON and sends the idempotency key only on creation',
 		async (operation, method, path) => {
-			const body = {
-				name: 'Fixture',
-				message: null,
-				max_total_credits: 0,
-				signers: [{ id: 'signer', embedded: false }],
-				documents: [{ id: 'doc', expires_at: null, signer_ids: ['signer'], entries: [] }],
-			};
+			const document = { id: 'doc', expires_at: null, signer_ids: ['signer'] };
+			const body =
+				operation === 'update'
+					? { name: 'Fixture', message: null, document_ids: ['doc'] }
+					: operation === 'addDocument'
+						? { ...document, max_total_credits: 0 }
+						: {
+								name: 'Fixture',
+								message: null,
+								max_total_credits: 0,
+								signers: [{ id: 'signer', embedded: false }],
+								documents: [document],
+							};
 			const { ctx, requests } = makeCtx({
 				...ids,
 				envelopeBody: JSON.stringify(body),

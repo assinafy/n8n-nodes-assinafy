@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-18
+
+- Manage workspace document retention, check scheduled hiding dates, keep documents and restore hidden documents with an owner API key.
+- Include `awaiting_certification` in document search results on request.
+- Configure Free plan usage emails and reject OAuth application credentials for personal email preferences before sending a request.
+
 ## [1.15.0] - 2026-12-17
 
 - Move templates between teams and the whole workspace, and filter templates by New status.

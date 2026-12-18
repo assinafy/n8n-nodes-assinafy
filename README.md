@@ -66,6 +66,14 @@ Use **Document → Delete → Unassigned Only** for cleanup. It refuses to delet
 
 Creating a schedule requires an active paid plan or contract. Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. A free-plan email limit can keep a due send pending with `next_attempt_at` for up to seven days; **Send Now** can return `FreePlanEmailLimit` with `Retry-After`. Use **Document → Cancel** for an independent document awaiting signatures; cancel an open envelope through **Envelope → Cancel**.
 
+## Document retention and email notices
+
+Use an owner API key for **Document Retention**. Start with **Get Period** and **Get Document Status**. On eligible plans, **Set Period** applies to previously finished documents too. **Keep Document** permanently exempts a document. Owners receive at least seven days' notice before hiding.
+
+**Turning retention off does not stop erasure of hidden documents.** Use **List Hidden Documents** and pass the returned `id` to **Restore Document** before erasure starts, normally 30 days after hiding. Restoring also keeps the document. Verification by hash can still succeed after erasure. Check `erased_at` before relying on file availability.
+
+Use **Document → Search → Search Filters → Expand → Awaiting Certification** to identify fully signed documents waiting for certification. For monthly Free plan usage emails, use an API key and select **Plan Limit Near** or **Plan Limit Reached** in **Workspace → Update Notification Preferences**.
+
 ## Assinafy Trigger
 
 Activation creates or updates only this workflow's endpoint; deactivation deletes only that endpoint. A workspace supports one endpoint, or up to three on paid plans. On older environments the Trigger falls back to the single subscription.
@@ -77,6 +85,7 @@ The URL always carries a credential-derived token. **Verify Signature** also ena
 | Resource | Operations |
 | --- | --- |
 | Document | Append Tags, Cancel, Create From Template, Delete, Detach Tag, Download Artifact, Download Page, Download Thumbnail, Estimate Cost From Template, Get, Get Activities, Get Notification History, Get Public Info, Get Signing Progress, List, List Statuses, List Tags, List Watchers, Rename, Replace Tags, Search, Send Public Token, Set Watchers, Upload, Verify, Wait Until Ready |
+| Document Retention | Get Document Status, Get Period, Keep Document, List Hidden Documents, Restore Document, Set Period |
 | Envelope | Create, Estimate Cost, List, Get, Update, Delete, Cancel, Add Document, Remove Document, Get Activities, Resend Notification, Estimate Resend Cost, Download |
 | Embedded Signing | List Origins, Add Origin, Update Origin, Remove Origin, Create Session |
 | Contract | List, Get, Get Related, Set Terms, Renew, Terminate |

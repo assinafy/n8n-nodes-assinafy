@@ -84,11 +84,18 @@ describe('document request construction', () => {
 			{
 				returnAll: false,
 				limit: 15,
-				searchFilters: { search: 'contract', status: 'metadata_ready', sort: 'name' },
+				searchFilters: {
+					search: 'contract',
+					status: 'metadata_ready',
+					sort: 'name',
+					expand: 'awaiting_certification',
+				},
 			},
-			{ response: [{ id: 'doc_1' }] },
+			{ response: [{ id: 'doc_1', awaiting_certification: false }] },
 		);
-		await executeDocument.call(ctx as any, 0, 'search');
+		expect(await executeDocument.call(ctx, 0, 'search')).toEqual([
+			{ json: { id: 'doc_1', awaiting_certification: false } },
+		]);
 		const req = lastAuth(requests);
 		expect(req.method).toBe('GET');
 		expect(req.url).toBe(`${BASE}/accounts/acc_123/documents/search`);
@@ -96,6 +103,7 @@ describe('document request construction', () => {
 			search: 'contract',
 			status: 'metadata_ready',
 			sort: 'name',
+			expand: 'awaiting_certification',
 			'per-page': 15,
 		});
 	});

@@ -26,21 +26,115 @@ import {
 } from '../shared/utils';
 
 const showOnly = showOnlyFor('workspace');
-const NOTIFICATION_PREFERENCE_KEYS = new Set([
-	'ContractExpired',
-	'ContractExpiring',
-	'ContractRenewalNotice',
-	'ContractRenewed',
-	'DocumentAboutToExpire',
-	'DocumentCancelled',
-	'DocumentCompleted',
-	'DocumentExpirationReset',
-	'DocumentExpired',
-	'DocumentProcessingFailed',
-	'SignerDeclined',
-	'SignerWhatsappFailed',
-	'TemplateProcessingFailed',
-]);
+const notificationPreferences: INodeProperties[] = [
+	{
+		displayName: 'Contract Expired',
+		name: 'ContractExpired',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a tracked contract ends without renewal',
+	},
+	{
+		displayName: 'Contract Expiring',
+		name: 'ContractExpiring',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a tracked contract ends in 45 or 30 days',
+	},
+	{
+		displayName: 'Contract Renewal Notice',
+		name: 'ContractRenewalNotice',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a tracked contract enters its notice period',
+	},
+	{
+		displayName: 'Contract Renewed',
+		name: 'ContractRenewed',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a tracked contract automatically renews into its next term',
+	},
+	{
+		displayName: 'Document About to Expire',
+		name: 'DocumentAboutToExpire',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a signature deadline is approaching',
+	},
+	{
+		displayName: 'Document Cancelled',
+		name: 'DocumentCancelled',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a document is cancelled',
+	},
+	{
+		displayName: 'Document Completed',
+		name: 'DocumentCompleted',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when every signer has signed and the document is certified',
+	},
+	{
+		displayName: 'Document Expiration Reset',
+		name: 'DocumentExpirationReset',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a signature deadline is extended',
+	},
+	{
+		displayName: 'Document Expired',
+		name: 'DocumentExpired',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a signature deadline has passed',
+	},
+	{
+		displayName: 'Document Processing Failed',
+		name: 'DocumentProcessingFailed',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when an uploaded document cannot be processed',
+	},
+	{
+		displayName: 'Plan Limit Near',
+		name: 'PlanLimitNear',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to email when a Free workspace you own has used most of its monthly documents',
+	},
+	{
+		displayName: 'Plan Limit Reached',
+		name: 'PlanLimitReached',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to email when a Free workspace you own uses its last document of the month',
+	},
+	{
+		displayName: 'Signer Declined',
+		name: 'SignerDeclined',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a signer declines to sign',
+	},
+	{
+		displayName: 'Signer WhatsApp Failed',
+		name: 'SignerWhatsappFailed',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a WhatsApp notification cannot be delivered',
+	},
+	{
+		displayName: 'Template Processing Failed',
+		name: 'TemplateProcessingFailed',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a template cannot be processed',
+	},
+];
 
 export const workspaceDescription: INodeProperties[] = [
 	{
@@ -258,100 +352,7 @@ export const workspaceDescription: INodeProperties[] = [
 		default: {},
 		description: 'Only selected preferences are changed; all omitted preferences keep their value',
 		displayOptions: { show: showOnly(['updateNotificationPreferences']) },
-		options: [
-			{
-				displayName: 'Contract Expired',
-				name: 'ContractExpired',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a tracked contract ends without renewal',
-			},
-			{
-				displayName: 'Contract Expiring',
-				name: 'ContractExpiring',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a tracked contract ends in 45 or 30 days',
-			},
-			{
-				displayName: 'Contract Renewal Notice',
-				name: 'ContractRenewalNotice',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a tracked contract enters its notice period',
-			},
-			{
-				displayName: 'Contract Renewed',
-				name: 'ContractRenewed',
-				type: 'boolean',
-				default: true,
-				description:
-					'Whether to email when a tracked contract automatically renews into its next term',
-			},
-			{
-				displayName: 'Document About to Expire',
-				name: 'DocumentAboutToExpire',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a signature deadline is approaching',
-			},
-			{
-				displayName: 'Document Cancelled',
-				name: 'DocumentCancelled',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a document is cancelled',
-			},
-			{
-				displayName: 'Document Completed',
-				name: 'DocumentCompleted',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when every signer has signed and the document is certified',
-			},
-			{
-				displayName: 'Document Expiration Reset',
-				name: 'DocumentExpirationReset',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a signature deadline is extended',
-			},
-			{
-				displayName: 'Document Expired',
-				name: 'DocumentExpired',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a signature deadline has passed',
-			},
-			{
-				displayName: 'Document Processing Failed',
-				name: 'DocumentProcessingFailed',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when an uploaded document cannot be processed',
-			},
-			{
-				displayName: 'Signer Declined',
-				name: 'SignerDeclined',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a signer declines to sign',
-			},
-			{
-				displayName: 'Signer WhatsApp Failed',
-				name: 'SignerWhatsappFailed',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a WhatsApp notification cannot be delivered',
-			},
-			{
-				displayName: 'Template Processing Failed',
-				name: 'TemplateProcessingFailed',
-				type: 'boolean',
-				default: true,
-				description: 'Whether to email when a template cannot be processed',
-			},
-		],
+		options: notificationPreferences,
 	},
 
 	{
@@ -406,9 +407,12 @@ export async function executeWorkspace(
 	itemIndex: number,
 	operation: string,
 ): Promise<INodeExecutionData | INodeExecutionData[]> {
+	const email =
+		operation === 'getNotificationPreferences' || operation === 'updateNotificationPreferences';
 	const identity = operation === 'getIdentity' || operation === 'updateIdentity';
 	if (
 		identity ||
+		email ||
 		[
 			'getUsage',
 			'getNotificationPolicy',
@@ -420,8 +424,18 @@ export async function executeWorkspace(
 		if (getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
 			throw new NodeOperationError(
 				this.getNode(),
-				'Workspace identity, usage, notification policies and push preferences are not available to OAuth applications; use API Key authentication',
+				'Workspace identity, usage, notification policies and personal preferences are not available to OAuth applications; use API Key authentication',
 				{ itemIndex },
+			);
+		}
+		const update = operation.startsWith('update');
+		if (email) {
+			return wrap(
+				await assinafyApiRequest(this, {
+					method: update ? 'PUT' : 'GET',
+					path: '/users/self/notification-preferences',
+					body: update ? getEmailPreferences.call(this, itemIndex) : undefined,
+				}),
 			);
 		}
 		const route = identity
@@ -433,7 +447,6 @@ export async function executeWorkspace(
 		const path = push
 			? '/users/self/push-preferences'
 			: `/accounts/${extractWorkspaceId.call(this, itemIndex)}/${route}`;
-		const update = operation.startsWith('update');
 		const body = update
 			? parseJsonObject(
 					this,
@@ -461,10 +474,6 @@ export async function executeWorkspace(
 			return wrap(await deleteWorkspace.call(this, itemIndex));
 		case 'getCurrentUser':
 			return wrap(await getCurrentUser.call(this));
-		case 'getNotificationPreferences':
-			return wrap(await getNotificationPreferences.call(this));
-		case 'updateNotificationPreferences':
-			return wrap(await updateNotificationPreferences.call(this, itemIndex));
 		case 'getAccountStats':
 			return getAccountStats.call(this, itemIndex);
 		case 'getUserStats':
@@ -619,17 +628,7 @@ async function getCurrentUser(this: IExecuteFunctions): Promise<IDataObject> {
 	return assinafyApiRequest<IDataObject>(this, { method: 'GET', path: '/users/self' });
 }
 
-async function getNotificationPreferences(this: IExecuteFunctions): Promise<IDataObject> {
-	return assinafyApiRequest<IDataObject>(this, {
-		method: 'GET',
-		path: '/users/self/notification-preferences',
-	});
-}
-
-async function updateNotificationPreferences(
-	this: IExecuteFunctions,
-	itemIndex: number,
-): Promise<IDataObject> {
+function getEmailPreferences(this: IExecuteFunctions, itemIndex: number): IDataObject {
 	const preferences = this.getNodeParameter(
 		'notificationPreferences',
 		itemIndex,
@@ -644,8 +643,10 @@ async function updateNotificationPreferences(
 			},
 		);
 	}
-	const unknownKey = Object.keys(preferences).find((key) => !NOTIFICATION_PREFERENCE_KEYS.has(key));
-	if (unknownKey) {
+	const unknownKey = Object.keys(preferences).find(
+		(key) => !notificationPreferences.some(({ name }) => name === key),
+	);
+	if (unknownKey !== undefined) {
 		throw new NodeOperationError(this.getNode(), `Unknown notification preference: ${unknownKey}`, {
 			itemIndex,
 		});
@@ -659,11 +660,7 @@ async function updateNotificationPreferences(
 			},
 		);
 	}
-	return assinafyApiRequest<IDataObject>(this, {
-		method: 'PUT',
-		path: '/users/self/notification-preferences',
-		body: preferences,
-	});
+	return preferences;
 }
 
 /** GET /accounts/{id}/theme — branding (name, colors, logo URL) for a workspace. */

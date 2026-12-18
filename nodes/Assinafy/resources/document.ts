@@ -338,6 +338,17 @@ export const documentDescription: INodeProperties[] = [
 				description: 'Only documents belonging to this envelope',
 			},
 			{
+				displayName: 'Expand',
+				name: 'expand',
+				type: 'options',
+				default: '',
+				options: [
+					{ name: 'None', value: '' },
+					{ name: 'Awaiting Certification', value: 'awaiting_certification' },
+				],
+				description: 'Include whether every signer has signed and certification has yet to start',
+			},
+			{
 				...sortField,
 				placeholder: '-updated_at',
 				description: 'Sort by name or updated_at; prefix with - for descending',

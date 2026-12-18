@@ -103,7 +103,8 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
     },
     "code": {
       "description": "On the refusals a client can act on: see Reading a refusal, and the route's own description.",
-      "type": "string"
+      "type": "string",
+      "x-only_where_declared": true
     },
     "errors": {
       "description": "On a `400` about a field (a model's validation, a missing or an unknown field): one entry per field in error, or one with `field` `null` about the request as a whole; `message` stays the first entry's. See Reading a refusal.",
@@ -132,7 +133,8 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
           }
         },
         "type": "object"
-      }
+      },
+      "x-only_where_declared": true
     }
   },
   "type": "object"
@@ -625,6 +627,10 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "awaiting_certification": {
+      "type": "boolean",
+      "description": "Only with expand=awaiting_certification on Document Search. All signers have signed and certification has yet to start. The status is still pending_signature."
     }
   },
   "type": "object"
@@ -3031,6 +3037,90 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
 }
 ```
 
+#### Schema: DocumentRetentionSetting
+
+```json
+{
+  "required": [
+    "period"
+  ],
+  "properties": {
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "P3M",
+        "P6M",
+        "P12M",
+        "P24M",
+        "P60M",
+        null
+      ]
+    }
+  },
+  "type": "object"
+}
+```
+
+#### Schema: DocumentRetention
+
+```json
+{
+  "required": [
+    "deletes_on",
+    "kept"
+  ],
+  "properties": {
+    "deletes_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "kept": {
+      "type": "boolean"
+    }
+  },
+  "type": "object"
+}
+```
+
+#### Schema: HiddenDocument
+
+```json
+{
+  "required": [
+    "id",
+    "name",
+    "hidden_on",
+    "erases_on"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hidden_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "erases_on": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "type": "object"
+}
+```
+
 #### Schema: DocumentVerification
 
 ```json
@@ -3102,8 +3192,16 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       "type": "boolean"
     },
     "message": {
-      "description": "Reason when not valid.",
+      "description": "Explains a failed verification or confirms authenticity and gives signing and erasure dates for an erased document.",
       "type": "string"
+    },
+    "erased_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time of erasure under workspace retention, otherwise null."
     }
   },
   "type": "object"
@@ -3580,7 +3678,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
 
 ```json
 {
-  "description": "Owner-facing document notifications, keyed by notification type. `true` means the e-mail is sent.",
+  "description": "Personal email preferences for document, contract and Free plan usage notices.",
   "properties": {
     "DocumentCompleted": {
       "description": "Every signer has signed and the document is certified.",
@@ -3633,6 +3731,14 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
     "ContractRenewed": {
       "description": "A tracked contract was auto-renewed into its next term.",
       "type": "boolean"
+    },
+    "PlanLimitNear": {
+      "description": "An owned Free workspace has used most of its monthly documents.",
+      "type": "boolean"
+    },
+    "PlanLimitReached": {
+      "description": "An owned Free workspace has used its last monthly document.",
+      "type": "boolean"
     }
   },
   "type": "object"
@@ -3643,7 +3749,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
 
 ```json
 {
-  "description": "Every e-mail and push alert, keyed by notification type. `false` means the workspace never sends it. New keys may be added.",
+  "description": "Workspace controls for document email and push alerts. PlanLimitNear and PlanLimitReached are personal email preferences only.",
   "properties": {
     "DocumentCompleted": {
       "type": "boolean"
@@ -4537,6 +4643,8 @@ Cancels an independent document that is awaiting signatures or an identity revie
 
 #### Search documents (lightweight)
 
+Use an API key or OAuth `documents:read`. This GET has no body. An invalid query returns 400, invalid credentials 401, insufficient access 403, a missing workspace 404 and a server error 500.
+
 Searches workspace documents via the dedicated lightweight search endpoint. Unlike **List**, each record omits the expanded `pages`/`assignment` objects, so it is faster for name/status lookups. Honors **Return All** / **Limit** and paginates via `X-Pagination-*` headers.
 
 **Endpoint:** `GET /accounts/{accountId}/documents/search`
@@ -4547,13 +4655,16 @@ Searches workspace documents via the dedicated lightweight search endpoint. Unli
 - Limit — number — max records when Return All is off (default 50).
 - Search Filters > Search — string — partial match on the document name.
 - Search Filters > Status — string — filter by status code (e.g. `metadata_ready`, `pending_signature`).
-- Search Filters > Sort — string — sort field, with `-` for descending (for example `-created_at`).
+- Search Filters > Envelope ID — optional string `envelope_id`.
+- Search Filters > Sort — `name`, `-name`, `updated_at` or `-updated_at` (default).
+- Search Filters > Expand — **None** (default) or **Awaiting Certification**. The latter sends `expand=awaiting_certification` and includes a boolean on each result. True means all signatures are in but certification has yet to start. Status remains `pending_signature`. An omitted flag is unknown. Check the artifact separately before download.
 
 **Example request (query):**
 
 ```json
 {
 	"search": "contract",
+	"expand": "awaiting_certification",
 	"status": "metadata_ready"
 }
 ```
@@ -4567,6 +4678,7 @@ Searches workspace documents via the dedicated lightweight search endpoint. Unli
 		"account_id": "<account-id>",
 		"template_id": null,
 		"name": "contract.pdf",
+		"awaiting_certification": false,
 		"status": "metadata_ready",
 		"artifacts": {
 			"original": "https://.../download/original",
@@ -4860,6 +4972,8 @@ Verifies a signed document's authenticity by its signature hash. Public endpoint
 }
 ```
 
+After retention erases the files, a matching hash still returns `is_valid: true`, the signing dates and counts, `erased_at` and an explanatory `message`. Otherwise `erased_at` is null. See `DocumentVerification` for the full result.
+
 For a verified document, `agreement_code` is the agreement code printed on the document certificate.
 
 #### Get unauthenticated public document basics
@@ -5071,6 +5185,31 @@ Detaches a single tag from a document (the tag itself is not deleted; detaching 
 ```
 
 ---
+
+### Document Retention
+
+Use an owner API key for all six operations. The credential supplies `accountId`. OAuth applications cannot use these routes. Get Period, Set Period, Get Document Status and Keep Document require a paid-up Pro or Enterprise monthly or annual plan or an Enterprise contract. Owners can list and restore hidden documents on any plan.
+
+Paths are relative to `/v1`. Only Set Period has a request body (`application/json`). HTTP 200 wraps the indicated JSON payload in `data`. The node emits that payload, one item per document for List Hidden Documents. The complete schemas are `DocumentRetentionSetting`, `DocumentRetention` and `HiddenDocument`.
+
+| Operation | Method and path | Inputs | Output example |
+| --- | --- | --- | --- |
+| Get Period | `GET /accounts/{accountId}/document-retention` | None | `{"period":null}` |
+| Set Period | `PUT /accounts/{accountId}/document-retention` | **Retention Period** (`period`) required, e.g. `{"period":"P6M"}` | `{"period":"P6M"}` |
+| Get Document Status | `GET /documents/{documentId}/retention` | **Document** locator | `{"deletes_on":"2027-01-08","kept":false}` |
+| Keep Document | `PUT /documents/{documentId}/retention/keep` | **Document** locator | `{"deletes_on":null,"kept":true}` |
+| List Hidden Documents | `GET /accounts/{accountId}/document-retention/hidden` | **Return All** or **Limit** (default 50, 1–100) | `{"id":"doc-1","name":null,"hidden_on":"2027-01-08","erases_on":"2027-02-07"}` |
+| Restore Document | `PUT /accounts/{accountId}/document-retention/hidden/{documentId}/restore` | **Hidden Document ID** (`documentId`) from the list | `{"deletes_on":null,"kept":true}` |
+
+Choose 3, 6, 12, 24 or 60 months (`P3M`, `P6M`, `P12M`, `P24M`, `P60M`). **Off** (`off`) explicitly sends `{"period":null}`. Missing or invalid selections fail before sending. The initial workspace setting is null.
+
+The period covers existing and future signed, declined, cancelled and expired documents. Count calendar months from completion, clamping to the last day of the target month. Hiding starts the following day at the earliest. At least one eligible owner must receive seven days' notice. Each active owner outside account deletion gets at most one daily notice covering up to 100 documents. Changing or disabling the period withdraws outstanding notices. A new period requires fresh notice. Drafts, pending signatures or identity reviews, ongoing or failed certification, open envelopes, tracked contracts and related instruments, and kept documents are exempt.
+
+`deletes_on` is the announced hiding date or null. Keep Document cancels any notice and permanently exempts the document. Hidden documents appear only in the hidden list, newest first. The API defaults to 20 per page and accepts up to 100. The node uses `page`, `per-page` (up to 50) and the shared pagination headers. Names can be null. At hiding, completed documents trigger one email per original signer email address with the erasure date and signed copy links, including A1 when available. Other outcomes send no signer notice.
+
+**Turning retention off does not rescue already hidden documents.** Restore before erasure starts to recover the document in its team and keep it permanently. Repeating Keep or restoring a visible document is harmless. Erasure normally follows hiding by 30 days and removes files, signer entries, addresses, locations, identity evidence and messages. Backups expire later. Verification by hash remains available. A plan lapse or arrears suspends notices, hiding and erasure. On resumption, overdue hidden documents may be erased immediately and other due documents receive fresh notice.
+
+Errors use `ErrorEnvelope`. Invalid periods return 400, invalid authentication 401, insufficient ownership or OAuth access 403, an ineligible plan 403 with `PlanRestricted`, missing resources or a member-deleted document on restore 404, erasure already underway on restore 410 and server errors 500. A 410 includes `status` and `message`.
 
 ### Contract
 
@@ -5393,6 +5532,8 @@ Creates a signer in the account. Only `full_name` is required; email and WhatsAp
   - Government ID — string — CPF or CNPJ, sent as `government_id` with formatting removed and alphanumeric CNPJ letters preserved and uppercased; required later for Digital Certificate verification.
   - WhatsApp Phone Number — string — E.164 format (e.g. `+55` followed by the area code and subscriber number).
 
+Assinafy rejects undeliverable email addresses on Create or Update with HTTP 400 and code `InvalidEmail`.
+
 Signer Create sends `full_name`, `email`, `whatsapp_phone_number` and `government_id`; create-time `cpf` and `metadata` keys are not sent.
 
 **Example request:**
@@ -5486,7 +5627,7 @@ Retrieves a single signer by ID.
 
 #### Update a signer
 
-Updates a signer's information. At least one update field must be provided. `email`/`whatsapp_phone_number` cannot be changed while the signer has verified, in-flight (non-certificated) documents using that channel — the API returns 400 naming the affected documents. Changing an unverified channel while requests are in flight rotates its access/verification codes, invalidating old links and OTPs; use **Resend Notification** to deliver the new code. Certificated documents do not block a change, and `full_name` can always be updated.
+Updates a signer's information. At least one update field must be provided. `email`/`whatsapp_phone_number` cannot be changed while the signer has verified, in-flight (non-certificated) documents using that channel — the API returns 400 naming the affected documents. Changing an unverified channel while requests are in flight rotates its access/verification codes, invalidating old links and OTPs; use **Resend Notification** to deliver the new code. A certified document can still block a change if the signer has an unfinished document in that envelope. `full_name` can always be updated.
 
 **Endpoint:** `PUT /accounts/{accountId}/signers/{signerId}`
 
@@ -5526,6 +5667,8 @@ For `email`, `government_id` and `whatsapp_phone_number`, an explicit empty stri
 ```
 
 #### Delete a signer
+
+An association with a restorable hidden document also blocks signer deletion with HTTP 400.
 
 Deletes a signer. The SDK returns a synthesized confirmation object (the API itself returns an empty array).
 
@@ -8616,7 +8759,7 @@ All bodies use JSON. The paths in this table are relative to `/accounts/{account
 
 Names accept up to 64 characters. Visibility `team` (default) includes the team's members, while `sender` limits each document to its sender and owners. Credential reach uses booleans. True grants the specified credential access to every team and requires the Teams feature. False restores member visibility. API key rotation preserves reach.
 
-**Destination** (`destination`) defaults to Another Team on moves. Set **Destination Team ID** (`destinationTeamId`) to a different team in this workspace. Whole Workspace explicitly sends JSON null, exposing the selected content to all members. A nonempty team includes templates, documents and envelopes. A template creator can move it to a team they belong to. Owners can also clear the team. Only future documents inherit the change. On Delete, **If Team Has Content** defaults to Fail Without Moving (no query, 409 if nonempty). Move to Another Team sets `?team_id=<target-id>`. Move to Whole Workspace sets an explicitly empty `?team_id=`. Only owners can move contents in bulk or move out of a team. Scheduled sends retain their times. A sender can move their own document into a team they belong to. Move an envelope as a unit. The sender must own every document it has held, including removed ones.
+**Destination** (`destination`) defaults to Another Team on moves. Set **Destination Team ID** (`destinationTeamId`) to a different team in this workspace. Whole Workspace explicitly sends JSON null, exposing the selected content to all members. A nonempty team includes templates, documents and envelopes. Restorable hidden documents count toward team contents and move with the team in bulk. A template creator can move it to a team they belong to. Owners can also clear the team. Only future documents inherit the change. On Delete, **If Team Has Content** defaults to Fail Without Moving (no query, 409 if nonempty). Move to Another Team sets `?team_id=<target-id>`. Move to Whole Workspace sets an explicitly empty `?team_id=`. Only owners can move contents in bulk or move out of a team. Scheduled sends retain their times. A sender can move their own document into a team they belong to. Move an envelope as a unit. The sender must own every document it has held, including removed ones.
 
 Errors use the common envelope. Invalid inputs and same-team targets return 400, invalid authentication 401, missing ownership, scopes or features 403 (`PlanRestricted` for missing features), unavailable resources 404 and server failures 500.
 
@@ -8888,7 +9031,7 @@ Monthly rows cover the last 12 months and daily rows cover every day of the requ
 
 #### Get User Statistics
 
-Returns aggregate document-funnel statistics across workspaces accessible to the current user. The node emits one n8n item per row.
+Requires an API key. OAuth applications receive 403 and can use **Get Account Statistics** for their consented workspace. Returns aggregate document-funnel statistics across workspaces accessible to the current user. The node emits one n8n item per row.
 
 **Endpoint:** `GET /users/self/stats`
 
@@ -8928,11 +9071,13 @@ As with account statistics, the series is zero-filled and ordered most recent fi
 
 #### Get Notification Preferences
 
-Returns the authenticated user's owner-facing document and contract lifecycle email preferences. Account and security messages such as password resets, workspace invitations, and account deletion are not configurable through this route.
+Returns the authenticated user's owner-facing document, contract and plan usage email preferences. Account and security messages such as password resets, workspace invitations, and account deletion are not configurable through this route.
 
 **Endpoint:** `GET /users/self/notification-preferences`
 
-**Node parameters:** none.
+**Node parameters:** none. Both preference operations require an API key. OAuth applications receive 403 and the node refuses OAuth before sending. GET has no body. PUT accepts a partial JSON object. Both return the full `NotificationPreferences` object. Empty updates, unknown keys and non-booleans fail validation (400). Other errors include 401, 403 and 500.
+
+Each preference defaults to true. Each Free plan usage notice goes to owners at most once a month per workspace. Neither key belongs to push preferences or workspace notification policy.
 
 **Example response:**
 
@@ -8950,15 +9095,17 @@ Returns the authenticated user's owner-facing document and contract lifecycle em
 	"ContractRenewalNotice": true,
 	"ContractExpiring": true,
 	"ContractExpired": true,
-	"ContractRenewed": true
+	"ContractRenewed": true,
+	"PlanLimitNear": true,
+	"PlanLimitReached": true
 }
 ```
 
-All thirteen keys are always returned; `true` means that email is enabled.
+All fifteen keys are always returned; `true` means that email is enabled.
 
 #### Update Notification Preferences
 
-Merges one or more owner-facing email preferences into the authenticated user's current map. Omitted keys keep their existing values, and the API returns all thirteen preferences. Setting a key to `false` disables that email for this user across every account they belong to. The node rejects an empty collection or a non-boolean expression value before sending the request.
+Merges one or more owner-facing email preferences into the authenticated user's current map. Omitted keys keep their existing values, and the API returns all fifteen preferences. Setting a key to `false` disables that email for this user across every account they belong to. The node rejects an empty collection or a non-boolean expression value before sending the request.
 
 **Endpoint:** `PUT /users/self/notification-preferences`
 
@@ -8975,6 +9122,8 @@ Merges one or more owner-facing email preferences into the authenticated user's 
   - Document Expiration Reset (`DocumentExpirationReset`) — boolean.
   - Document Expired (`DocumentExpired`) — boolean.
   - Document Processing Failed (`DocumentProcessingFailed`) — boolean.
+  - Plan Limit Near (`PlanLimitNear`) — boolean, most monthly documents used.
+  - Plan Limit Reached (`PlanLimitReached`) — boolean, last monthly document used.
   - Signer Declined (`SignerDeclined`) — boolean.
   - Signer WhatsApp Failed (`SignerWhatsappFailed`) — boolean.
   - Template Processing Failed (`TemplateProcessingFailed`) — boolean.
@@ -9004,35 +9153,38 @@ Merges one or more owner-facing email preferences into the authenticated user's 
 	"ContractRenewalNotice": true,
 	"ContractExpiring": true,
 	"ContractExpired": true,
-	"ContractRenewed": true
+	"ContractRenewed": true,
+	"PlanLimitNear": true,
+	"PlanLimitReached": true
 }
 ```
 
 #### Get Current User
 
-Returns the authenticated user (the owner of the API key) as the direct `AuthUser` object shown below. This operation is not account-scoped.
+Returns the API key owner and their workspace memberships as `UserWithAccounts`. The nested `user` follows `AuthUser` and each member of `accounts` follows `AuthAccount`. OAuth applications receive 403 and can use **OAuth → Get User Info** for identity claims.
 
 **Endpoint:** `GET /users/self`
 
-**Node parameters:** none.
+**Node parameters:** none. No request body. Errors include 401 for invalid credentials, 403 for denied access and 500 for a server failure.
 
 **Example response:**
 
 ```json
 {
-	"id": "<user-id>",
-	"name": "Example User",
-	"email": "user@example.com",
-	"telephone": null,
-	"government_id": null,
-	"is_email_verified": true,
-	"has_accepted_terms": true,
-	"created_at": "2026-05-12T18:05:11Z",
-	"to_be_deleted_at": null
+	"user": {
+		"id": "<user-id>",
+		"name": "Example User",
+		"email": "user@example.com",
+		"telephone": null,
+		"government_id": null,
+		"is_email_verified": true,
+		"has_accepted_terms": true,
+		"created_at": "2026-05-12T18:05:11Z",
+		"to_be_deleted_at": null
+	},
+	"accounts": []
 }
 ```
-
-The node unwraps the standard `{ status, message, data }` envelope and otherwise leaves `data` unchanged.
 
 #### Get Theme
 
@@ -13230,6 +13382,8 @@ Merges the supplied map into the authenticated user's push preferences. Send onl
 ### Signer branding and certified copies
 
 **Signer Document → Get Signing Theme**, **Download Signing Logo** and **Send Certified Copy** require **Signer Access Code** and send no workspace authentication. Send Certified Copy optionally accepts **Document ID** (`certifiedCopyDocumentId`) to select another document in the same envelope. **Download Certified Copy** and **Resend Certified Copy** require **Download Token** instead, with no signer code or workspace authentication. Download Certified Copy supports **PAdES**; binary operations use **Put Output In Field** (default `data`). The token never appears in binary metadata. Expired-link redirects are not followed, and HTML responses are rejected instead of being saved as PDFs/images.
+
+After retention erasure, Send Certified Copy, Download Certified Copy (including PAdES) and Resend Certified Copy return HTTP 410.
 
 Copy requests send to the original signing contact, not a later changed signer record. Completion links last seven days, resent links 30 minutes. Email resend is limited to once per two minutes and ten times per 24 hours; WhatsApp permits one resend per signature request. Sending requires completed signing and certification; check `certified_copy` from Get Sign Page. Protect all codes and download links as bearer credentials.
 

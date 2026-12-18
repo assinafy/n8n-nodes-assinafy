@@ -101,7 +101,9 @@ describe('workspace request construction', () => {
 
 	it('gets the current user from /users/self', async () => {
 		const { ctx, requests } = makeCtx({}, { response: { user: { id: 'u1' }, accounts: [] } });
-		await executeWorkspace.call(ctx as any, 0, 'getCurrentUser');
+		expect(await executeWorkspace.call(ctx, 0, 'getCurrentUser')).toEqual({
+			json: { user: { id: 'u1' }, accounts: [] },
+		});
 		const req = lastAuth(requests);
 		expect(req.method).toBe('GET');
 		expect(req.url).toBe(`${BASE}/users/self`);
@@ -129,11 +131,13 @@ describe('workspace request construction', () => {
 		expect(req.body).toEqual({ DocumentCompleted: false, SignerDeclined: true });
 	});
 
-	it('updates contract lifecycle notification preferences without dropping false values', async () => {
+	it('updates contract and plan usage email preferences without dropping false values', async () => {
 		const preferences = {
 			ContractRenewalNotice: false,
 			ContractExpiring: true,
 			ContractExpired: false,
+			PlanLimitNear: false,
+			PlanLimitReached: true,
 			ContractRenewed: true,
 		};
 		const { ctx, requests } = makeCtx(
@@ -280,3 +284,14 @@ it.each(['getIdentity', 'updateIdentity'])('uses the owner route for %s', async 
 	await expect(executeWorkspace.call(oauth.ctx, 0, operation)).rejects.toThrow('API Key');
 	expect(oauth.requests).toHaveLength(0);
 });
+
+it.each(['getNotificationPreferences', 'updateNotificationPreferences'])(
+	'rejects OAuth before calling %s',
+	async (operation) => {
+		const { ctx, requests } = makeCtx({ authentication: 'oAuth2' });
+		await expect(executeWorkspace.call(ctx, 0, operation)).rejects.toThrow(
+			'not available to OAuth',
+		);
+		expect(requests).toHaveLength(0);
+	},
+);

@@ -483,6 +483,22 @@ it('infers collect signers from placements and maps the saved copy receiver fiel
 	expect(lastAuth(requests).body).toEqual({ method: 'collect', entries });
 });
 
+it.each([
+	['Email', 'Email'],
+	['Whatsapp', 'Whatsapp'],
+	['DigitalCertificate', 'Email'],
+	['DigitalCertificate', 'Whatsapp'],
+	['IdDocumentFaceMatchBasic', 'Email'],
+	['IdDocumentFaceMatchBasic', 'Whatsapp'],
+])('estimates and creates %s with %s notification', async (verification_method, channel) => {
+	const signer = [{ id: 's', verification_method, notification_methods: [channel] }];
+	const { ctx, requests } = makeCtx({ documentId: 'doc', signers: { signer } });
+	for (const operation of ['estimateCost', 'create']) {
+		await executeAssignment.call(ctx, 0, operation);
+		expect(lastAuth(requests).body).toEqual({ method: 'virtual', signers: signer });
+	}
+});
+
 it.each(['create', 'estimateCost'])('checks notification pairings for %s', async (operation) => {
 	for (const [verification_method, notification_methods] of [
 		['Email', ['Whatsapp']],
