@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-18
+
+- Update the local n8n runtime to 3.6.8 with Node.js 26.15.1 LTS and align the workflow types, node CLI and package scanner.
+
 ## [1.16.0] - 2026-12-18
 
 - Manage workspace document retention, check scheduled hiding dates, keep documents and restore hidden documents with an owner API key.
