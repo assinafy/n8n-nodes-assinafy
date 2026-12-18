@@ -29,23 +29,23 @@ function verify(report, lock, today = new Date().toISOString().slice(0, 10)) {
 }
 
 if (process.argv.includes('--self-test')) {
-	const id = policy.advisories.axios[0];
+	const id = policy.advisories.zod[0];
 	const report = {
 		vulnerabilities: {
-			axios: {
+			zod: {
 				severity: 'high',
-				nodes: ['node_modules/axios'],
+				nodes: ['node_modules/zod'],
 				via: [{ severity: 'high', url: `https://github.com/advisories/${id}` }],
 			},
 		},
 	};
-	const lock = { packages: { 'node_modules/axios': { dev: true } } };
+	const lock = { packages: { 'node_modules/zod': { dev: true } } };
 	verify(report, lock, '2026-10-05');
 	assert.throws(() => verify(report, { packages: {} }, '2026-10-05'), /Production dependency/);
 	assert.throws(() => verify(report, lock, policy.expires), /expired advisory/);
-	report.vulnerabilities.axios.via[0].url = 'https://github.com/advisories/GHSA-unlisted';
+	report.vulnerabilities.zod.via[0].url = 'https://github.com/advisories/GHSA-unlisted';
 	assert.throws(() => verify(report, lock, '2026-10-05'), /Unaccepted/);
-	report.vulnerabilities.axios.via[0] = {
+	report.vulnerabilities.zod.via[0] = {
 		severity: 'critical',
 		url: `https://github.com/advisories/${id}`,
 	};

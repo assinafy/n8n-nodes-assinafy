@@ -8,7 +8,7 @@ Nós comunitários do n8n para a [Assinafy](https://assinafy.com.br): documentos
 
 No n8n em infraestrutura própria, abra **Settings → Community Nodes → Install**, informe `@assinafy/n8n-nodes-assinafy` e reinicie o n8n se solicitado. O npmjs é o registro principal; o GitHub Packages é apenas um espelho. A disponibilidade no n8n Cloud depende da aprovação no catálogo do n8n.
 
-Use Node.js 26.15.1 LTS no desenvolvimento. A versão mínima de execução do pacote é Node.js 24.21.0; o ambiente local usa n8n 2.42.4. A Assinafy exige HTTPS com TLS 1.2 ou mais recente.
+Use Node.js 26.15.1 LTS no desenvolvimento. A versão mínima de execução do pacote é Node.js 24.21.0; o ambiente local usa n8n 3.6.8. A Assinafy exige HTTPS com TLS 1.2 ou mais recente.
 
 ## Credenciais
 

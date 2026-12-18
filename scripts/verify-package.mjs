@@ -7,10 +7,10 @@ import { pathToFileURL } from 'node:url';
 
 // Run the official scanner outside the project dependency tree; the selected release passes strict peers.
 const scannerPath = process.env.PATH.split(delimiter)
-	.map((entry) => join(entry, '..', '@n8n', 'scan-community-package', 'scanner', 'scanner.mjs'))
+	.map((entry) => join(entry, '..', '@n8n', 'scan-community-package', 'dist', 'scanner.js'))
 	.find(existsSync);
 if (!scannerPath) throw new Error('Run this check through npm run verify:package');
-const { analyzePackage, SOURCE_FILE_PATTERNS } = await import(pathToFileURL(scannerPath).href);
+const { lintDirectory, SOURCE_FILE_PATTERNS } = await import(pathToFileURL(scannerPath).href);
 
 const require = createRequire(import.meta.url);
 const manifest = require('../package.json');
@@ -52,7 +52,7 @@ for (const modulePath of [...manifest.n8n.credentials, ...manifest.n8n.nodes]) {
 	require(`../${modulePath}`);
 }
 
-const sourceScan = await analyzePackage(process.cwd(), SOURCE_FILE_PATTERNS);
+const sourceScan = await lintDirectory(process.cwd(), SOURCE_FILE_PATTERNS);
 if (!sourceScan.passed) {
 	throw new Error(`Source package scan failed: ${sourceScan.details ?? sourceScan.message}`);
 }
@@ -68,7 +68,7 @@ try {
 	const extracted = join(packageDir, 'extracted');
 	mkdirSync(extracted);
 	execFileSync('tar', ['-xzf', join(packageDir, tarball.filename), '-C', extracted, '--strip-components=1']);
-	const compiledScan = await analyzePackage(extracted, ['**/*.js', 'package.json']);
+	const compiledScan = await lintDirectory(extracted, ['**/*.js', 'package.json']);
 	if (!compiledScan.passed) {
 		throw new Error(`Compiled package scan failed: ${compiledScan.details ?? compiledScan.message}`);
 	}
