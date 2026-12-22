@@ -70,12 +70,12 @@
 		]
 	},
 	"devDependencies": {
-		"@n8n/node-cli": "1.6.5",
+		"@n8n/node-cli": "1.7.3",
 		"@types/jest": "^30.0.0",
 		"eslint": "10.17.0",
 		"ignore": "7.0.18",
 		"jest": "^30.4.2",
-		"n8n-workflow": "3.6.2",
+		"n8n-workflow": "3.7.2",
 		"prettier": "3.10.3",
 		"ts-jest": "^29.4.12",
 		"typescript": "5.9.3"
