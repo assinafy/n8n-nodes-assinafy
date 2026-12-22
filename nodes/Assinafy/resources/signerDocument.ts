@@ -11,6 +11,7 @@ import {
 	scrolledToEndField,
 	limitField,
 	returnAllField,
+	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
 	asArray,
@@ -45,7 +46,7 @@ export const signerDocumentDescription: INodeProperties[] = [
 			{
 				name: 'Download',
 				value: 'download',
-				action: 'Signer downloads a document artifact',
+				action: 'Download the original PDF using a signer code',
 			},
 			{
 				name: 'Download Certified Copy',
@@ -106,14 +107,7 @@ export const signerDocumentDescription: INodeProperties[] = [
 		displayOptions: { show: showOnly(['list', 'search']) },
 	},
 	{
-		displayName: 'Signer Access Code',
-		name: 'signerAccessCode',
-		type: 'string',
-		typeOptions: { password: true },
-		default: '',
-		required: true,
-		description:
-			'Per-signer access code (from the signer notification). Sent as the signer-access-code query parameter, without the API key or OAuth token.',
+		...signerAccessCodeField,
 		displayOptions: {
 			show: showOnly([
 				'getCurrent',
@@ -126,14 +120,7 @@ export const signerDocumentDescription: INodeProperties[] = [
 		},
 	},
 	{
-		displayName: 'Signer Access Code',
-		name: 'signerAccessCode',
-		type: 'string',
-		typeOptions: { password: true },
-		default: '',
-		required: true,
-		description:
-			'Per-signer access code (from the signer notification). Sent as the signer-access-code query parameter, without the API key or OAuth token.',
+		...signerAccessCodeField,
 		displayOptions: {
 			show: { ...showOnly(['list', 'search']), authenticateWith: ['signerAccessCode'] },
 		},
@@ -231,16 +218,13 @@ export const signerDocumentDescription: INodeProperties[] = [
 	{
 		displayName: 'Artifact',
 		name: 'artifact',
-		type: 'options',
-		default: 'certificated',
+		type: 'hidden',
+		default: 'original',
 		displayOptions: { show: showOnly(['download']) },
-		options: [
-			{ name: 'Bundle (ZIP)', value: 'bundle' },
-			{ name: 'Certificate Page', value: 'certificate-page' },
-			{ name: 'Certificated (Signed PDF)', value: 'certificated' },
-			{ name: 'Original (Uploaded File)', value: 'original' },
-			{ name: 'PAdES (Digital Certificate PDF)', value: 'pades' },
-		],
+	},
+	{
+		...signerAccessCodeField,
+		displayOptions: { show: { ...showOnly(['download']), artifact: ['original'] } },
 	},
 	{
 		displayName: 'Put Output In Field',
@@ -405,11 +389,18 @@ async function declineMultiple(this: IExecuteFunctions, itemIndex: number): Prom
 async function download(this: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData> {
 	const signerId = extractRequiredId(this, 'signerId', 'Signer ID', itemIndex);
 	const documentId = extractRequiredId(this, 'documentId', 'Document ID', itemIndex);
-	const artifact = extractRequiredId(this, 'artifact', 'Artifact', itemIndex, 'certificated');
+	const artifact = extractRequiredId(this, 'artifact', 'Artifact', itemIndex, 'original');
+	// Saved requests for older public artifacts must never receive a signer code.
+	const qs =
+		artifact === 'original'
+			? { 'signer-access-code': requireAccessCode(this, itemIndex) }
+			: undefined;
 	const outputProperty = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
 	const response = (await assinafyApiRequest<unknown>(this, {
 		method: 'GET',
 		path: `/signers/${signerId}/documents/${documentId}/download/${artifact}`,
+		qs,
+		disableFollowRedirect: true,
 		returnBinary: true,
 		skipAuth: true,
 	})) as { body?: Buffer | ArrayBuffer; headers?: IDataObject };
@@ -420,6 +411,13 @@ async function download(this: IExecuteFunctions, itemIndex: number): Promise<INo
 		'Signer document download',
 		itemIndex,
 	);
+	if (!['application/pdf', 'application/zip', 'application/octet-stream'].includes(mime)) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Signer download did not return the requested file. Use Download Certified Copy for completed documents.',
+			{ itemIndex },
+		);
+	}
 	const fileName = `${documentId}-${artifact}${artifact === 'bundle' ? '.zip' : '.pdf'}`;
 	const binary = await this.helpers.prepareBinaryData(buffer, fileName, mime);
 	return {

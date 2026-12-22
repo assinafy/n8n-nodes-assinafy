@@ -407,6 +407,16 @@ export async function executeWorkspace(
 	itemIndex: number,
 	operation: string,
 ): Promise<INodeExecutionData | INodeExecutionData[]> {
+	if (
+		getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE &&
+		!['list', 'get', 'getAccountStats', 'getTheme', 'downloadLogo'].includes(operation)
+	) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'This workspace operation is not available to OAuth applications. Use API Key authentication.',
+			{ itemIndex },
+		);
+	}
 	const email =
 		operation === 'getNotificationPreferences' || operation === 'updateNotificationPreferences';
 	const identity = operation === 'getIdentity' || operation === 'updateIdentity';
@@ -421,13 +431,6 @@ export async function executeWorkspace(
 			'updatePushPreferences',
 		].includes(operation)
 	) {
-		if (getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
-			throw new NodeOperationError(
-				this.getNode(),
-				'Workspace identity, usage, notification policies and personal preferences are not available to OAuth applications; use API Key authentication',
-				{ itemIndex },
-			);
-		}
 		const update = operation.startsWith('update');
 		if (email) {
 			return wrap(

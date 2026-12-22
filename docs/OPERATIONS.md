@@ -1703,13 +1703,18 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
 
 ```json
 {
-  "description": "An envelope as sent: on creation, and to estimate what creating it would cost.",
+  "description": "An envelope for creation or cost estimation.",
   "required": [
     "name",
     "signers",
     "documents"
   ],
   "properties": {
+    "allow_handoff": {
+      "description": "On eligible plans, a verified Email or Whatsapp signer can transfer all remaining eligible envelope documents once. The new invitation uses the original channel price.",
+      "type": "boolean",
+      "default": false
+    },
     "name": {
       "description": "What the invitation calls what is being signed, in place of a document's name. `<` is refused (`400`).",
       "type": "string",
@@ -4328,11 +4333,11 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
 
 ## Cross-operation behavior
 
-Signer terms acceptance and OTP verification send `signer-access-code` in the query string. The OTP itself remains in the JSON body as `verification-code`. Field validation uses the explicit Authenticate With selection: Workspace Credentials (default) sends the selected credential; Signer Access Code sends only the required code. The Account ID still comes from the configured credential.
+Signer terms acceptance and OTP verification send `signer-access-code` in the query string. The OTP itself remains in the JSON body as `verification-code`. Five wrong attempts within 15 minutes of the first one lock verification until that window ends. The API returns HTTP 429 even for a correct code during the lock. Documents in the same envelope share the attempt count for that signer. Field validation uses the explicit Authenticate With selection: Workspace Credentials (default) sends the selected credential; Signer Access Code sends only the required code. The Account ID still comes from the configured credential.
 
 ### Where a signer access code comes from
 
-Signer-side operations authenticate with `signer-access-code` instead of the workspace API key. **In production, no endpoint returns that code.** It reaches the signer only out of band, in the body of the notification the API sends when an assignment is created (or resent) — by email, or by WhatsApp for a `Whatsapp` signer. Production provides no API-key-authenticated way to read, mint or look one up: holding one is equivalent to being that signer. In sandbox, List WhatsApp Notifications returns simulated button URLs containing the actual test codes; production strips those URLs.
+Signer-side operations authenticate with `signer-access-code` instead of the workspace API key. **The node cannot retrieve a signer code with a workspace credential.** It reaches the signer only out of band, in the body of the notification the API sends when an assignment is created (or resent) — by email, or by WhatsApp for a `Whatsapp` signer. Production provides no API-key-authenticated way to read, mint or look one up: holding one is equivalent to being that signer. In sandbox, List WhatsApp Notifications returns simulated button URLs containing the actual test codes; production strips those URLs.
 
 In particular, the `signing_urls` array on an Assignment is **not** a source of access codes. Each entry addresses the web signing page for the _document_ and identifies the signer by email address:
 
@@ -5993,6 +5998,79 @@ One envelope reminder covers all remaining documents for that signer, including 
 
 Manages signature requests (assignments) on a document — creating them, estimating costs, resending notifications, resetting expiration, and signer-side sign/decline/read flows. All account-scoped operations target a document by ID; the document target is selected via a resource locator. Each assignment always consumes 1 document from the plan allowance.
 
+#### Approval and Handoff
+
+**Create** and **Estimate Cost** both accept **Approval and Handoff** (`workflowOptions`). These options require plan eligibility. Include the same values in both requests. The node sends each selected property at the top level of the JSON body. The account credential can be an API key or OAuth with `documents:write`. A successful estimate returns `CostEstimate`. Creation returns `Assignment`. Both operations can return `403 PlanRestricted` before any invitation.
+
+```json
+{
+  "method": "virtual",
+  "signers": [
+    { "id": "<signer-id>", "verification_method": "Email", "notification_methods": ["Email"] }
+  ],
+  "approvers": [
+    { "id": "<reviewer-id>", "verification_method": "Email" }
+  ],
+  "allow_handoff": true
+}
+```
+
+- **Approvers (JSON)** (`approvers`) is an optional array of distinct workspace contacts. Each object requires a string `id`. Optional `verification_method` accepts `Email` (default) or `Whatsapp`. Keep at least one signer. Every approver must approve before the first signing step. A rejection stops the document. The signing capacity `sign_as: "Approve"` still requires a signature.
+- **Allow Handoff** (`allow_handoff`, optional boolean, default false) lets a verified Email or Whatsapp signer transfer pending documents once. The original invitation channels and prices apply. For an envelope, set `allow_handoff` directly in **Envelope (JSON)** on Estimate Cost and Create. One invitation covers the remaining eligible documents.
+
+#### Get Workflow (Signer Side)
+
+Send `GET /signers/workflow?signer-access-code=<signer-access-code>` with no body. This operation, **Approve (Signer Side)** and **Hand Off (Signer Side)** use only the verified participant's **Signer Access Code**. Missing or revoked codes return 401. Closed access returns 410. The node rejects empty codes before sending.
+
+Read the participant's `role` (`signer` or `approver`) and `handoff` scope. A null scope disables transfer. Preserve the full list of pending document IDs in the order supplied. The API does not specify a fixed schema for a non-null scope or the success bodies of the mutations below. The node returns the complete `data` object unchanged, wraps an array in `{"data": [...]}` and emits `{}` for null.
+
+```json
+{ "role": "approver", "handoff": null }
+```
+
+#### Approve (Signer Side)
+
+A verified approver records a review without signing via `POST /signers/approve?signer-access-code=<signer-access-code>`. Send no body unless the approver confirms reaching the end of the document. Enabling **Scrolled to End** sends the following JSON body.
+
+```json
+{ "scrolled_to_end": true }
+```
+
+HTTP 200 records approval. HTTP 409 means the review is no longer pending. For a rejection use **Decline (Signer Side)** with the document ID, assignment ID, code and `decline_reason`.
+
+#### Hand Off (Signer Side)
+
+Use `POST /signers/handoff?signer-access-code=<signer-access-code>`. **Transfer (JSON)** (`transferBody`) requires an ordered array of pending `document_ids`, the recipient's `full_name` and a `reason` of 1–255 characters. Supply `email` and/or `whatsapp_phone_number` as needed for the original channels. IDs in JSON are plain strings.
+
+```json
+{
+  "document_ids": ["<document-id>"],
+  "full_name": "Example Recipient",
+  "email": "recipient@example.com",
+  "reason": "The recipient has changed"
+}
+```
+
+HTTP 200 transfers the pending documents and invalidates their old links. On HTTP 409, read **Get Workflow (Signer Side)** again and confirm the changed scope before proceeding.
+
+#### Preview Replacement and Replace Signer
+
+Both operations use the sender's **API Key**, **Document** and current **Signer ID**. OAuth application tokens and participant codes cannot authorize these requests.
+
+1. **Preview Replacement** sends `GET /documents/{documentId}/signers/{signerId}/replacement` without a body. The result contains ordered pending documents, required channels and invitation credits. The API leaves the detailed response fields unspecified. Check the cost and use the pending IDs in the returned order. HTTP 404 means the pending participant was not found.
+2. **Replace Signer** sends `POST /documents/{documentId}/signers/{signerId}/replacement`. In **Transfer (JSON)** supply the ordered `document_ids`, a different workspace contact's `signer_id` and a `reason` of 1–255 characters. Optional numeric `max_total_credits` limits invitation charges. Zero disallows a credit charge.
+
+```json
+{
+  "document_ids": ["<document-id>", "<second-document-id>"],
+  "signer_id": "<new-signer-id>",
+  "reason": "The contact responsible for signing has changed",
+  "max_total_credits": 0
+}
+```
+
+A successful replacement preserves existing signatures and fields. On 409 the pending list or contact changed. Preview again before proceeding. Both operations can return 401 for invalid credentials or 403 for insufficient permissions or plan restrictions. After an uncertain response, read the current participants before retrying. All five workflow operations can return 500 on a server failure.
+
 #### List assignments for the credential workspace
 
 Returns the assignments visible in the credential's default workspace.
@@ -6046,6 +6124,7 @@ Creates a signature request on a document. Use `virtual` to collect signatures r
 
 - Document — resource locator (ID/URL) — required — the target document.
 - Method — options (`virtual` | `collect`) — required — assignment method (default `virtual`).
+- Approval and Handoff — optional `approvers` and `allow_handoff` as described [above](#approval-and-handoff).
 - Signers — fixedCollection (multiple) — required for `virtual`. For `collect`, omit to infer signers from the placed fields. Each listed signer must own a field in a collect assignment.
   - Signer ID — string — required for each listed signer on creation.
   - Embedded — boolean — optional, default false. Email and Whatsapp verification only.
@@ -6178,7 +6257,7 @@ Creation returns `403 FreePlanSignerLimit` when the free workspace exceeds its s
 
 #### Estimate the credit cost of an assignment
 
-Estimates the credit/document cost of an assignment without creating it, returning a breakdown plus current account balances. Signer IDs are not required here — only the verification/notification method affects cost.
+Estimates the credit/document cost of an assignment without creating it, returning a breakdown plus current account balances. Include signer IDs when the same signer has two capacities so the API can price the contact once.
 
 **Endpoint:** `POST /documents/{documentId}/assignments/estimate-cost`
 
@@ -6186,6 +6265,7 @@ Estimates the credit/document cost of an assignment without creating it, returni
 
 - Document — resource locator — required.
 - Method — options (`virtual` | `collect`) — required (default `virtual`).
+- Approval and Handoff — optional `approvers` and `allow_handoff` as described [above](#approval-and-handoff).
 - Signers — fixedCollection (multiple) — required for `virtual`; optional for `collect`. Signer ID may be left empty here to estimate without a specific signer; an empty signer defaults to Email.
   - Signer ID — string — optional.
   - Verification Method — options (`Email` | `Whatsapp` | `DigitalCertificate` | `IdDocumentFaceMatchBasic`) — optional.
@@ -7700,7 +7780,9 @@ Every webhook body has this complete common envelope; only `payload`, `subject`,
 
 Required common fields are `id:integer`, `event:string`, `created_at:integer`, `subject:object`, `object:object` and `account_id:string`. Optional `message` is reserved and currently always null; `payload` is an object or null, and `origin` is `{ip:string,"user-agent":string}` or null. All body timestamps, including nested `*_at` fields, are Unix seconds; REST response timestamps are ISO 8601 strings. `subject.type` is User, Signer or Account; `object.type` is Document, Signer or Template, using the corresponding resource fields in the [shared catalog](#shared-schema-catalog), with object relationships expanded. `subject` and `object` reflect their current state at delivery time; `payload` records the event-specific snapshot. An Account's internal `integration` property is removed. System events use the Account as subject. Document `has_contract` is omitted from webhooks.
 
-The event-specific contract is:
+The event catalog also includes `document_approved` (approval without a signature), `approval_rejected` (review stopped signing), `signer_handoff` (the participant transferred a pending document) and `signer_replaced` (the sender changed a pending signer). These events use the common delivery format. Assinafy does not specify their event-specific payload keys. The trigger forwards the complete body. Subscribe explicitly and read the document before acting on a participant change.
+
+The following events have documented payload fields.
 
 | Event                                 | Subject         | Object                | `payload` keys                                                                                                              |
 | ------------------------------------- | --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -7858,7 +7940,7 @@ The trigger resolves `event` from `body.event` (or `body.type`), redacts authent
 
 ### Signer Document (signer-side)
 
-Get Current, Sign Multiple and Decline Multiple require the per-signer access code as the `signer-access-code` query parameter and never send the API key or OAuth token. List and Search accept either credential, chosen explicitly with **Authenticate With**: **Signer Access Code** (default) sends only the code and rejects a blank one; **Workspace Credentials** sends the selected Assinafy credential, and the signer must belong to that workspace. Download is a public route and sends neither credentials nor an access code.
+Get Current, Download, Sign Multiple and Decline Multiple require the per-signer access code as the `signer-access-code` query parameter and never send the API key or OAuth token. List and Search accept either credential, chosen explicitly with **Authenticate With**: **Signer Access Code** (default) sends only the code and rejects a blank one; **Workspace Credentials** sends the selected Assinafy credential, and the signer must belong to that workspace. Download requires a pending document. Use Download Certified Copy with a link token after certification.
 
 #### Signer reads the document tied to the active access code
 
@@ -8115,33 +8197,30 @@ Query: `?signer-access-code=<signer-access-code>`
 { "data": [] }
 ```
 
-#### Signer downloads a document artifact
+#### Download
 
-Downloads one artifact of a signer's document as a binary file. This is a public route: the node sends neither credentials nor an access code.
+Use **Signer ID**, **Document ID** and **Signer Access Code** for a pending original PDF. Optional **Put Output In Field** defaults to `data`. The request has no body or workspace credentials.
 
-**Endpoint:** `GET /signers/{signerId}/documents/{documentId}/download/{artifact}`
+```http
+GET /signers/{signerId}/documents/{documentId}/download/original?signer-access-code=<signer-access-code>
+```
 
-**Node parameters:**
-
-- Signer ID — string — required — the signer ID.
-- Document ID — string — required — the document ID.
-- Artifact — options — optional — defaults to `certificated`. One of `original` (Original / Uploaded File), `certificated` (Certificated / Signed PDF), `certificate-page` (Certificate Page), `pades` (Digital Certificate PDF), or `bundle` (Bundle / ZIP). `pades` contains the signers' ICP-Brasil signatures plus the platform certification box and exists only for documents with digital-certificate signers.
-- Put Output In Field — string — optional — name of the binary output property (defaults to `data`).
-
-**Example request:** no query string and no body.
-
-**Example response:** binary output (no JSON payload). The artifact bytes are placed in the configured binary property (default `data`). The MIME type is taken from the response `Content-Type`; the fallback is `application/zip` for `bundle` and `application/pdf` otherwise. A bundle contains `original`, `certificated`, and `certificate-page`, plus `pades` when present. The file is named `{documentId}-{artifact}.zip` for `bundle` or `{documentId}-{artifact}.pdf` otherwise. The item's `json` carries metadata only:
+HTTP 200 returns PDF bytes. The node stores the file in the selected binary property and emits metadata.
 
 ```json
 {
-	"documentId": "<document-id>",
-	"signerId": "<signer-id>",
-	"artifact": "certificated",
-	"fileName": "<document-id>-certificated.pdf",
-	"mimeType": "application/pdf",
-	"size": 51234
+  "documentId": "<document-id>",
+  "signerId": "<signer-id>",
+  "artifact": "original",
+  "fileName": "<document-id>-original.pdf",
+  "mimeType": "application/pdf",
+  "size": 51234
 }
 ```
+
+HTTP 400 can mean a future signing step or missing data confirmation, terms or identity verification. Invalid codes return 401. Other artifacts return 403. An inaccessible or missing document returns 404. Signer access closes 30 minutes after the signer finishes, across all their documents for an envelope. Closed access or permanent erasure can return 410.
+
+Saved `artifact` values `certificated`, `certificate-page`, `pades` and `bundle` still request the corresponding legacy path without credentials. The current API redirects requests without a code to an expired-link page (302). The node disables redirects and rejects HTML. For a completed document use **Download Certified Copy** with the link token, or **Document → Download Artifact** with workspace credentials.
 
 ---
 
@@ -8765,6 +8844,8 @@ Errors use the common envelope. Invalid inputs and same-team targets return 400,
 
 ### Workspace
 
+OAuth application credentials can list consented workspaces and read the selected workspace, theme, logo and account statistics with `account:read`. Other Workspace operations require an API key and the necessary account permissions. The node rejects OAuth for those operations before sending.
+
 #### Get Identity and Update Identity
 
 Both require an owner API key and **Workspace ID** (`workspaceId`). `GET /accounts/{accountId}/customer` has no body. `PUT /accounts/{accountId}/customer` takes **Identity (JSON)** (`workspaceIdentity`). The first save requires `name`, `taxpayer_id` (CPF or CNPJ), `phone_number`, `email` and an `address` with `line1`, `house_number`, `neighborhood` and `postal_code`. Later updates can send only changed fields. The complete JSON request schema is below.
@@ -9031,7 +9112,7 @@ Monthly rows cover the last 12 months and daily rows cover every day of the requ
 
 #### Get User Statistics
 
-Requires an API key. OAuth applications receive 403 and can use **Get Account Statistics** for their consented workspace. Returns aggregate document-funnel statistics across workspaces accessible to the current user. The node emits one n8n item per row.
+Requires an API key. OAuth applications can use **Get Account Statistics** for their consented workspace. Returns aggregate document-funnel statistics across workspaces accessible to the current user. The node emits one n8n item per row.
 
 **Endpoint:** `GET /users/self/stats`
 
@@ -9161,7 +9242,7 @@ Merges one or more owner-facing email preferences into the authenticated user's 
 
 #### Get Current User
 
-Returns the API key owner and their workspace memberships as `UserWithAccounts`. The nested `user` follows `AuthUser` and each member of `accounts` follows `AuthAccount`. OAuth applications receive 403 and can use **OAuth → Get User Info** for identity claims.
+Returns the API key owner and their workspace memberships as `UserWithAccounts`. The nested `user` follows `AuthUser` and each member of `accounts` follows `AuthAccount`. OAuth applications can use **OAuth → Get User Info** for identity claims.
 
 **Endpoint:** `GET /users/self`
 
@@ -11837,7 +11918,7 @@ Take an open document out of the envelope: it is cancelled as cancelling the env
 
 ### Embedded Signing
 
-List/Add/Update/Remove Origin use the credential's Account ID and require an API key. Add/Update take **Origin**; Update/Remove require **Origin ID**. Create Session takes Document ID, Assignment ID and Signer ID and accepts API key or OAuth `documents:write`. It requires a signer created with `embedded: true` and an allowed origin. Only Email and Whatsapp support embedded signing; biometric and digital-certificate signers use the hosted page. List returns one item per origin; mutations return the unwrapped response.
+List/Add/Update/Remove Origin use the credential's Account ID and require an API key. Add/Update take **Origin**; Update/Remove require **Origin ID**. Create Session takes Document ID, Assignment ID and Signer ID and requires an API key. The node rejects OAuth application credentials for every Embedded Signing operation before sending a request. It requires a signer created with `embedded: true` and an allowed origin. Only Email and Whatsapp support embedded signing; biometric and digital-certificate signers use the hosted page. List returns one item per origin; mutations return the unwrapped response.
 
 Create Session returns a secret, single-use iframe URL expiring in five minutes. Keep it out of logs, load it only on an allowed origin and mint another for a new opening. The node never retries this creation automatically. `/embed/sessions/{token}/exchange` belongs to the hosted Assinafy iframe page and is intentionally not an integration operation. Do not call it to extract signer credentials.
 

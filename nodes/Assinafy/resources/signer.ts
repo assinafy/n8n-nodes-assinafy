@@ -19,6 +19,7 @@ import {
 	searchField,
 	signerResourceLocator,
 	sortField,
+	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
 	assertBinaryFormat,
@@ -247,13 +248,7 @@ export const signerDescription: INodeProperties[] = [
 
 	// --- signer-side operations: shared access code ---
 	{
-		displayName: 'Signer Access Code',
-		name: 'signerAccessCode',
-		type: 'string',
-		typeOptions: { password: true },
-		default: '',
-		required: true,
-		description: 'Per-signer access code (from the email/WhatsApp link)',
+		...signerAccessCodeField,
 		displayOptions: { show: showOnly([...SELF_OPS]) },
 	},
 	{

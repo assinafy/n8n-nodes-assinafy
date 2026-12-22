@@ -100,6 +100,8 @@ describe('Envelope', () => {
 						? { ...document, max_total_credits: 0 }
 						: {
 								name: 'Fixture',
+								allow_handoff: true,
+								reminder: 'weekly',
 								message: null,
 								max_total_credits: 0,
 								signers: [{ id: 'signer', embedded: false }],
@@ -190,7 +192,7 @@ describe('Embedded Signing', () => {
 			{ json: { id: 'origin', origin: 'https://app.example.com' } },
 		]);
 	});
-	it.each(['addOrigin', 'listOrigins', 'updateOrigin', 'removeOrigin'])(
+	it.each(['addOrigin', 'listOrigins', 'updateOrigin', 'removeOrigin', 'createSession'])(
 		'rejects OAuth for %s before any request',
 		async (operation) => {
 			const { ctx, requests } = makeCtx({ authentication: 'oAuth2' });

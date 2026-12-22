@@ -285,13 +285,18 @@ it.each(['getIdentity', 'updateIdentity'])('uses the owner route for %s', async 
 	expect(oauth.requests).toHaveLength(0);
 });
 
-it.each(['getNotificationPreferences', 'updateNotificationPreferences'])(
-	'rejects OAuth before calling %s',
-	async (operation) => {
-		const { ctx, requests } = makeCtx({ authentication: 'oAuth2' });
-		await expect(executeWorkspace.call(ctx, 0, operation)).rejects.toThrow(
-			'not available to OAuth',
-		);
-		expect(requests).toHaveLength(0);
-	},
-);
+it.each([
+	'getNotificationPreferences',
+	'updateNotificationPreferences',
+	'getCurrentUser',
+	'getUserStats',
+	'create',
+	'update',
+	'delete',
+	'uploadLogo',
+	'deleteLogo',
+])('rejects OAuth before calling %s', async (operation) => {
+	const { ctx, requests } = makeCtx({ authentication: 'oAuth2' });
+	await expect(executeWorkspace.call(ctx, 0, operation)).rejects.toThrow('not available to OAuth');
+	expect(requests).toHaveLength(0);
+});

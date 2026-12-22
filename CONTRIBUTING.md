@@ -58,6 +58,8 @@ Include both `package.json` and `package-lock.json` when updating dependencies, 
 
 Use the unmodified n8n lint preset and test inside the supported official n8n runtime. Keep the marketplace-facing README and node UI text in English, and maintain the complete [Brazilian Portuguese guide](README.pt-BR.md) for the primary user audience. Update both guides together when installation, authentication, operations, or document flows change; retain the exact UI labels and API identifiers in translated examples. The node package uses n8n's helpers for HTTP requests and binary storage and does not access the host environment or filesystem. Consult n8n's [verification guidelines](https://docs.n8n.io/connect/create-nodes/build-your-node/reference/verification-guidelines) when preparing a submission.
 
+Keep `codexVersion` at the string `"1.0"` in both [n8n codex files](https://docs.n8n.io/connect/create-nodes/build-your-node/reference/codex-files/). The action uses `nodeVersion: "2.0"` and the trigger uses `nodeVersion: "1.0"`. Package releases change neither field. Keep the **Verify Signature** toggle required with its default off. Run the description tests and check the scanner output for warnings even when it exits successfully.
+
 After publishing through the GitHub release workflow, run the official registry check with the same pinned scanner used by `verify:package` and confirm that its reported result passes:
 
 ```bash

@@ -25,11 +25,13 @@ import {
 	returnAllField,
 	sortField,
 	verificationMethodField,
+	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
 	asArray,
 	cleanQs,
 	extractRequiredId,
+	parseJsonObject,
 	parseJsonParam,
 	parseBinaryResponse,
 	requireAccessCode,
@@ -53,6 +55,11 @@ export const assignmentDescription: INodeProperties[] = [
 		displayOptions: { show: { resource: ['assignment'] } },
 		default: 'create',
 		options: [
+			{
+				name: 'Approve (Signer Side)',
+				value: 'approve',
+				action: 'Record approval without signing',
+			},
 			{ name: 'Create', value: 'create', action: 'Create an assignment' },
 			{
 				name: 'Decide Identity Review',
@@ -94,11 +101,31 @@ export const assignmentDescription: INodeProperties[] = [
 				value: 'getSignerCapacities',
 				action: 'Get the capacity each signer signs in',
 			},
+			{
+				name: 'Get Workflow (Signer Side)',
+				value: 'getWorkflow',
+				action: 'Read the participant role and handoff scope',
+			},
+			{
+				name: 'Hand Off (Signer Side)',
+				value: 'handoff',
+				action: 'Transfer pending documents to a new recipient',
+			},
 			{ name: 'List', value: 'list', action: 'List assignments for the current workspace' },
 			{
 				name: 'List WhatsApp Notifications',
 				value: 'listWhatsapp',
 				action: 'List notifications sent for this assignment via whatsapp',
+			},
+			{
+				name: 'Preview Replacement',
+				value: 'previewReplacement',
+				action: 'Check pending documents and replacement invitation costs',
+			},
+			{
+				name: 'Replace Signer',
+				value: 'replaceSigner',
+				action: 'Replace a pending signer with a workspace contact',
 			},
 			{
 				name: 'Resend Notification',
@@ -143,6 +170,8 @@ export const assignmentDescription: INodeProperties[] = [
 				'decline',
 				'getIdentityReview',
 				'getSignerCapacities',
+				'previewReplacement',
+				'replaceSigner',
 				'downloadIdentityReviewImage',
 				'decideIdentityReview',
 			]),
@@ -199,6 +228,32 @@ export const assignmentDescription: INodeProperties[] = [
 					notificationMethodsField,
 					signingStepField,
 				],
+			},
+		],
+	},
+	{
+		displayName: 'Approval and Handoff',
+		name: 'workflowOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: showOnly(['create', 'estimateCost']) },
+		options: [
+			{
+				displayName: 'Allow Handoff',
+				name: 'allow_handoff',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether a verified Email or WhatsApp signer may transfer pending documents once. Original invitation charges apply.',
+			},
+			{
+				displayName: 'Approvers (JSON)',
+				name: 'approvers',
+				type: 'json',
+				default: '[]',
+				description:
+					'Array of workspace contacts with an ID and optional verification_method (Email or Whatsapp). All must approve before signing starts. A rejection stops the document.',
 			},
 		],
 	},
@@ -315,6 +370,8 @@ export const assignmentDescription: INodeProperties[] = [
 		required: true,
 		displayOptions: {
 			show: showOnly([
+				'previewReplacement',
+				'replaceSigner',
 				'resendNotification',
 				'estimateResendCost',
 				'getIdentityReview',
@@ -322,6 +379,16 @@ export const assignmentDescription: INodeProperties[] = [
 				'decideIdentityReview',
 			]),
 		},
+	},
+	{
+		displayName: 'Transfer (JSON)',
+		name: 'transferBody',
+		type: 'json',
+		default: '{}',
+		required: true,
+		description:
+			'Include the ordered document_ids from Get Workflow or Preview Replacement and a reason of up to 255 characters. Handoff needs full_name and the original contact channels (email or whatsapp_phone_number). Replacement needs the new signer_id and optionally max_total_credits.',
+		displayOptions: { show: showOnly(['handoff', 'replaceSigner']) },
 	},
 	{
 		displayName: 'Image Name',
@@ -404,14 +471,10 @@ export const assignmentDescription: INodeProperties[] = [
 	},
 	// --- sign / decline / getSignPage ---
 	{
-		displayName: 'Signer Access Code',
-		name: 'signerAccessCode',
-		type: 'string',
-		typeOptions: { password: true },
-		default: '',
-		required: true,
-		description: 'Per-signer access code (from the email/WhatsApp link)',
-		displayOptions: { show: showOnly(['sign', 'decline', 'getSignPage']) },
+		...signerAccessCodeField,
+		displayOptions: {
+			show: showOnly(['sign', 'decline', 'getSignPage', 'getWorkflow', 'handoff', 'approve']),
+		},
 	},
 	{
 		displayName: 'Accept Terms While Loading',
@@ -425,7 +488,7 @@ export const assignmentDescription: INodeProperties[] = [
 	{ ...assignmentIdField, displayOptions: { show: showOnly(['sign', 'decline']) } },
 	{
 		...scrolledToEndField,
-		displayOptions: { show: showOnly(['sign']) },
+		displayOptions: { show: showOnly(['sign', 'approve']) },
 	},
 	{
 		displayName: 'Items (JSON)',
@@ -454,6 +517,48 @@ export async function executeAssignment(
 	operation: string,
 ): Promise<INodeExecutionData | INodeExecutionData[]> {
 	switch (operation) {
+		case 'getWorkflow':
+		case 'approve':
+		case 'handoff': {
+			const code = requireAccessCode(this, itemIndex);
+			const scroll =
+				operation === 'approve' &&
+				this.getNodeParameter('scrolledToEnd', itemIndex, false) === true;
+			return wrap(
+				await assinafyApiRequest(this, {
+					method: operation === 'getWorkflow' ? 'GET' : 'POST',
+					path: operation === 'getWorkflow' ? '/signers/workflow' : `/signers/${operation}`,
+					qs: { 'signer-access-code': code },
+					skipAuth: true,
+					body:
+						operation === 'handoff'
+							? transferBody.call(this, itemIndex, 'full_name')
+							: scroll
+								? { scrolled_to_end: true }
+								: undefined,
+				}),
+			);
+		}
+		case 'previewReplacement':
+		case 'replaceSigner': {
+			if (getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
+				throw new NodeOperationError(
+					this.getNode(),
+					'Signer replacement requires API Key authentication',
+					{ itemIndex },
+				);
+			}
+			const documentId = extractDocumentId.call(this, itemIndex);
+			const signerId = extractRequiredId(this, 'signerId', 'Signer ID', itemIndex);
+			const replace = operation === 'replaceSigner';
+			return wrap(
+				await assinafyApiRequest(this, {
+					method: replace ? 'POST' : 'GET',
+					path: `/documents/${documentId}/signers/${signerId}/replacement`,
+					body: replace ? transferBody.call(this, itemIndex, 'signer_id') : undefined,
+				}),
+			);
+		}
 		case 'getSignerCapacities': {
 			const documentId = extractDocumentId.call(this, itemIndex);
 			const result = await assinafyApiRequest(this, {
@@ -491,6 +596,43 @@ export async function executeAssignment(
 				itemIndex,
 			});
 	}
+}
+
+function transferBody(
+	this: IExecuteFunctions,
+	itemIndex: number,
+	recipient: 'full_name' | 'signer_id',
+): IDataObject {
+	const body = parseJsonObject(
+		this,
+		this.getNodeParameter('transferBody', itemIndex, '{}'),
+		'Transfer',
+		itemIndex,
+	);
+	const ids = body.document_ids;
+	if (
+		!Array.isArray(ids) ||
+		!ids.length ||
+		ids.some((id) => typeof id !== 'string' || !id.trim())
+	) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Transfer requires a non-empty document_ids array',
+			{ itemIndex },
+		);
+	}
+	const value = body[recipient];
+	if (typeof value !== 'string' || !value.trim()) {
+		throw new NodeOperationError(this.getNode(), `Transfer requires ${recipient}`, { itemIndex });
+	}
+	if (typeof body.reason !== 'string' || !body.reason.trim() || [...body.reason].length > 255) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Transfer requires a reason of 1 to 255 characters',
+			{ itemIndex },
+		);
+	}
+	return body;
 }
 
 async function identityReview(
@@ -663,6 +805,28 @@ function buildAssignmentBody(
 
 	const body: IDataObject = { method };
 	if (signers.length > 0) body.signers = signers;
+	const workflow = this.getNodeParameter('workflowOptions', itemIndex, {}) as IDataObject;
+	if (workflow.allow_handoff !== undefined) body.allow_handoff = workflow.allow_handoff;
+	if (workflow.approvers !== undefined) {
+		const approvers = parseJsonParam(this, workflow.approvers, 'Approvers', itemIndex);
+		if (
+			!Array.isArray(approvers) ||
+			approvers.some(
+				(entry) =>
+					typeof entry?.id !== 'string' ||
+					!entry.id.trim() ||
+					(entry.verification_method !== undefined &&
+						!['Email', 'Whatsapp'].includes(entry.verification_method)),
+			)
+		) {
+			throw new NodeOperationError(
+				this.getNode(),
+				'Approvers must be an array of contact IDs with optional Email or Whatsapp verification',
+				{ itemIndex },
+			);
+		}
+		body.approvers = approvers;
+	}
 
 	if (!options.forEstimate) {
 		const additional = this.getNodeParameter('additionalFields', itemIndex, {}) as IDataObject;

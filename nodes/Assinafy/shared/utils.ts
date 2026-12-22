@@ -144,7 +144,8 @@ export function asArray<T = IDataObject>(response: unknown): T[] {
  * link). Shared by the signer-side flows in signer.ts and signerDocument.ts.
  */
 export function requireAccessCode(ctx: IExecuteFunctions, itemIndex: number): string {
-	const code = (ctx.getNodeParameter('signerAccessCode', itemIndex) as string).trim();
+	const raw = ctx.getNodeParameter('signerAccessCode', itemIndex, '');
+	const code = typeof raw === 'string' ? raw.trim() : '';
 	if (!code) {
 		throw new NodeOperationError(ctx.getNode(), 'Signer Access Code is required', { itemIndex });
 	}

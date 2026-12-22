@@ -21,7 +21,9 @@ describe('webhookEvents', () => {
 		it('should contain every documented event type', () => {
 			const values = WEBHOOK_EVENT_OPTIONS.map((o) => o.value);
 			expect(values).toEqual([
+				'approval_rejected',
 				'assignment_created',
+				'document_approved',
 				'document_contract_amended',
 				'document_contract_amendment_updated',
 				'document_contract_expired',
@@ -45,12 +47,14 @@ describe('webhookEvents', () => {
 				'signer_created',
 				'signer_data_confirmed',
 				'signer_email_verified',
+				'signer_handoff',
 				'signer_identity_review_approved',
 				'signer_identity_review_rejected',
 				'signer_identity_review_required',
 				'signer_identity_verification_failed',
 				'signer_identity_verified',
 				'signer_rejected_document',
+				'signer_replaced',
 				'signer_signed_document',
 				'signer_viewed_document',
 				'signer_whatsapp_verified',

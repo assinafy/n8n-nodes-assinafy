@@ -537,3 +537,110 @@ it('allows a single certificate signer acting in two capacities in the same step
 	await executeAssignment.call(ctx, 0, 'estimateCost');
 	expect(lastAuth(requests).body.signers).toEqual(signer);
 });
+
+describe('approval, handoff and replacement', () => {
+	const transfer = { document_ids: ['doc/a', 'doc/b'], reason: 'Recipient changed' };
+	const handoff = { ...transfer, full_name: 'New Recipient', email: 'recipient@example.com' };
+	const replacement = { ...transfer, signer_id: 'new/id', max_total_credits: 0 };
+	const ids = { documentId: 'doc/a', signerId: 'old/id' };
+
+	it.each(['create', 'estimateCost'])(
+		'sends the same approval settings on %s',
+		async (operation) => {
+			const approvers = [{ id: 'a' }, { id: 'b', verification_method: 'Whatsapp' }];
+			const { ctx, requests } = makeCtx({
+				...ids,
+				signers: { signer: [{ id: 'signer' }] },
+				workflowOptions: { approvers: JSON.stringify(approvers), allow_handoff: false },
+			});
+			await executeAssignment.call(ctx, 0, operation);
+			expect(lastAuth(requests).body).toEqual({
+				method: 'virtual',
+				signers: [{ id: 'signer' }],
+				approvers,
+				allow_handoff: false,
+			});
+		},
+	);
+
+	it.each([
+		{ approvers: {} },
+		{ approvers: [null] },
+		{ approvers: [{ id: ' ' }] },
+		{ approvers: [{ id: 'a', verification_method: 'DigitalCertificate' }] },
+	])('rejects invalid approvers %j before sending', async (workflowOptions) => {
+		const { ctx, requests } = makeCtx({
+			...ids,
+			signers: { signer: [{ id: 'signer' }] },
+			workflowOptions,
+		});
+		await expect(executeAssignment.call(ctx, 0, 'create')).rejects.toThrow('Approvers');
+		expect(requests).toHaveLength(0);
+	});
+
+	it.each([
+		['getWorkflow', 'GET', 'workflow', {}, undefined],
+		['handoff', 'POST', 'handoff', { transferBody: JSON.stringify(handoff) }, handoff],
+		['approve', 'POST', 'approve', { scrolledToEnd: true }, { scrolled_to_end: true }],
+		['approve', 'POST', 'approve', { scrolledToEnd: 'true' }, undefined],
+	] as const)(
+		'uses only the participant code for %s',
+		async (operation, method, path, params, body) => {
+			const response = { role: 'approver', handoff: null };
+			const { ctx, requests } = makeCtx(
+				{ ...params, signerAccessCode: ' code ', authentication: 'oAuth2' },
+				{ response },
+			);
+			expect(await executeAssignment.call(ctx, 0, operation)).toEqual({ json: response });
+			expect(requests).toHaveLength(1);
+			expect(lastPublic(requests)).toMatchObject({
+				method,
+				url: BASE + '/signers/' + path,
+				qs: { 'signer-access-code': 'code' },
+			});
+			expect(lastPublic(requests).body).toEqual(body);
+		},
+	);
+
+	it.each(['approve', 'getWorkflow', 'handoff'])(
+		'requires the participant code for %s',
+		async (operation) => {
+			const { ctx, requests } = makeCtx({ signerAccessCode: ' ', transferBody: handoff });
+			await expect(executeAssignment.call(ctx, 0, operation)).rejects.toThrow('Signer Access Code');
+			expect(requests).toHaveLength(0);
+		},
+	);
+
+	it.each(['previewReplacement', 'replaceSigner'])(
+		'uses the sender credential for %s',
+		async (operation) => {
+			const { ctx, requests } = makeCtx({
+				...ids,
+				transferBody: replacement,
+				signerAccessCode: 'unused',
+			});
+			await executeAssignment.call(ctx, 0, operation);
+			const req = lastAuth(requests);
+			expect(req.url).toBe(BASE + '/documents/doc%2Fa/signers/old%2Fid/replacement');
+			expect(req.method).toBe(operation === 'previewReplacement' ? 'GET' : 'POST');
+			expect(req.qs).toBeUndefined();
+			expect(req.body).toEqual(operation === 'previewReplacement' ? undefined : replacement);
+			const oauth = makeCtx({ ...ids, authentication: 'oAuth2', transferBody: replacement });
+			await expect(executeAssignment.call(oauth.ctx, 0, operation)).rejects.toThrow('API Key');
+			expect(oauth.requests).toHaveLength(0);
+		},
+	);
+
+	it.each([
+		['handoff', { ...handoff, document_ids: [] }],
+		['handoff', { ...handoff, document_ids: [' '] }],
+		['handoff', { ...handoff, full_name: '' }],
+		['replaceSigner', { ...replacement, signer_id: undefined }],
+		['replaceSigner', { ...replacement, reason: '😀'.repeat(256) }],
+		['replaceSigner', { ...replacement, reason: ' ' }],
+	] as const)('requires complete transfer details on %s', async (operation, transferBody) => {
+		const { ctx, requests } = makeCtx({ ...ids, transferBody, signerAccessCode: 'code' });
+		await expect(executeAssignment.call(ctx, 0, operation)).rejects.toThrow();
+		expect(requests).toHaveLength(0);
+	});
+});

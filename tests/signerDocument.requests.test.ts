@@ -146,7 +146,46 @@ describe('signerDocument request construction (signer-side, no auth)', () => {
 		expect(invalid.requests).toHaveLength(0);
 	});
 
-	it('downloads a signer document artifact', async () => {
+	it('downloads only the original with the signer code and refuses redirects', async () => {
+		const { ctx, requests } = makeCtx({
+			signerAccessCode: ' code ',
+			signerId: 's/1',
+			documentId: 'd/1',
+			authentication: 'oAuth2',
+		});
+		const result = await executeSignerDocument.call(ctx, 0, 'download');
+		expect(requests).toHaveLength(1);
+		expect(lastPublic(requests)).toMatchObject({
+			url: BASE + '/signers/s%2F1/documents/d%2F1/download/original',
+			qs: { 'signer-access-code': 'code' },
+			disableFollowRedirect: true,
+		});
+		expect(result).toMatchObject({ binary: { data: { mimeType: 'application/pdf' } } });
+		expect(JSON.stringify(result)).not.toContain('code');
+	});
+
+	it.each([undefined, ' ', 123])(
+		'rejects an invalid signer download code %j',
+		async (signerAccessCode) => {
+			const { ctx, requests } = makeCtx({ signerAccessCode, signerId: 's', documentId: 'd' });
+			await expect(executeSignerDocument.call(ctx, 0, 'download')).rejects.toThrow(
+				'Signer Access Code',
+			);
+			expect(requests).toHaveLength(0);
+		},
+	);
+
+	it.each(['original', 'certificated'])('rejects an expired HTML page for %s', async (artifact) => {
+		const { ctx } = makeCtx(
+			{ signerAccessCode: 'code', signerId: 's', documentId: 'd', artifact },
+			{ headers: { 'content-type': 'text/html' } },
+		);
+		await expect(executeSignerDocument.call(ctx, 0, 'download')).rejects.toThrow(
+			'did not return the requested file',
+		);
+	});
+
+	it('keeps legacy certificated downloads free of credentials', async () => {
 		const { ctx, requests } = makeCtx(
 			{
 				signerAccessCode: 'code123',
@@ -160,7 +199,6 @@ describe('signerDocument request construction (signer-side, no auth)', () => {
 		const result = (await executeSignerDocument.call(ctx as any, 0, 'download')) as any;
 		const req = lastPublic(requests);
 		expect(req.url).toBe(`${BASE}/signers/sig_1/documents/doc_1/download/certificated`);
-		// Public route: no credentials and no access code are sent.
 		expect(req.qs).toBeUndefined();
 		expect(requests.every((r) => !r.auth)).toBe(true);
 		expect(result.binary.data).toBeDefined();

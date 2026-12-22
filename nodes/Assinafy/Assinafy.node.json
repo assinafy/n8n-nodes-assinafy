@@ -1,7 +1,7 @@
 {
 	"node": "@assinafy/n8n-nodes-assinafy.assinafy",
 	"nodeVersion": "2.0",
-	"codexVersion": "1.0.0",
+	"codexVersion": "1.0",
 	"categories": ["Productivity", "Miscellaneous"],
 	"resources": {
 		"credentialDocumentation": [

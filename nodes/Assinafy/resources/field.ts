@@ -6,7 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { assinafyApiRequest, getAccountId } from '../shared/transport';
-import { authenticateWithField } from '../shared/descriptions';
+import { authenticateWithField, signerAccessCodeField } from '../shared/descriptions';
 import {
 	asArray,
 	cleanQs,
@@ -181,14 +181,7 @@ export const fieldDescription: INodeProperties[] = [
 		displayOptions: { show: showOnly(['validate', 'validateMultiple']) },
 	},
 	{
-		displayName: 'Signer Access Code',
-		name: 'signerAccessCode',
-		type: 'string',
-		typeOptions: { password: true },
-		default: '',
-		required: true,
-		description:
-			'Per-signer access code for validation during signing. Sent as the signer-access-code query parameter, without the API key or OAuth token.',
+		...signerAccessCodeField,
 		displayOptions: {
 			show: {
 				...showOnly(['validate', 'validateMultiple']),

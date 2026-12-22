@@ -76,6 +76,13 @@ export async function executeEmbeddedSigning(
 	itemIndex: number,
 	operation: string,
 ): Promise<INodeExecutionData | INodeExecutionData[]> {
+	if (getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Embedded signing is not available to OAuth applications. Use API Key authentication.',
+			{ itemIndex },
+		);
+	}
 	if (operation === 'createSession') {
 		const documentId = extractRequiredId(this, 'documentId', 'Document ID', itemIndex);
 		const assignmentId = extractRequiredId(this, 'assignmentId', 'Assignment ID', itemIndex);
@@ -92,13 +99,6 @@ export async function executeEmbeddedSigning(
 		throw new NodeOperationError(
 			this.getNode(),
 			`Unknown embedded signing operation: ${operation}`,
-			{ itemIndex },
-		);
-	}
-	if (getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
-		throw new NodeOperationError(
-			this.getNode(),
-			'Embed origins are not available to OAuth applications; use API Key authentication',
 			{ itemIndex },
 		);
 	}

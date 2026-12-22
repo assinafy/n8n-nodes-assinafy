@@ -62,13 +62,23 @@ Defina **Team ID** em Upload ou Create From Template para limitar a visibilidade
 
 Em modelos, **Create From Template** pode retornar inicialmente `uploaded` com `assignment: null`; salve o ID e aguarde `pending_signature` com um assignment. Em gestão de contratos, faça o upload e depois use **Contract → Set Terms**; preserve o ID se os termos falharem. Renove ou encerre usando o `updated_at` lido por Get.
 
-Para vários documentos, envie e aguarde cada PDF; depois use **Envelope → Estimate Cost → Create** com **Idempotency Key** estável e teto opcional `max_total_credits` (zero é válido). Salve o ID do envelope, aguarde cada signatário concluir seus documentos e baixe os artefatos disponíveis em ZIP. Para assinatura incorporada por Email/WhatsApp, cadastre uma origem permitida, crie a solicitação com `embedded: true` e use **Embedded Signing → Create Session**; carregue a URL de uso único no iframe em até cinco minutos. Biometria e certificado usam o fluxo hospedado. **Signer Document → Send Certified Copy** reenvia a cópia ao contato original após a certificação.
+Para vários documentos, envie e aguarde cada PDF; depois use **Envelope → Estimate Cost → Create** com **Idempotency Key** estável e teto opcional `max_total_credits` (zero é válido). Salve o ID do envelope, aguarde cada signatário concluir seus documentos e baixe os artefatos disponíveis em ZIP. Para assinatura incorporada por Email/WhatsApp, use uma chave de API para cadastrar a origem e criar a sessão. Depois de cadastrar a origem, crie a solicitação com `embedded: true` e use **Embedded Signing → Create Session**; carregue a URL de uso único no iframe em até cinco minutos. Biometria e certificado usam o fluxo hospedado. **Signer Document → Send Certified Copy** reenvia a cópia ao contato original após a certificação.
 
 Em planos pagos, escolha **Automatic Reminders** diários ou semanais em Assignment Create ou defina `reminder` no JSON do envelope. Cada signatário que usa Email pode receber até cinco lembretes. Com seu código de acesso, ele pode usar **Set Language (Signer Side)** para mensagens futuras e **Stop Reminders (Signer Side)** para esta solicitação. Consulte falhas em **Get Notification History**. Os eventos de abertura são estimativas.
 
 Para limpeza, ative **Unassigned Only** em **Document → Delete**. A operação preserva documentos com solicitação de assinatura. Cancele agendamentos pendentes separadamente. Se o limite diário de e-mails retornar `429 FreePlanEmailLimit`, aguarde o prazo de `Retry-After` e confira o documento antes de tentar novamente.
 
 Criar um agendamento exige plano pago ou contrato ativo. Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. O limite de e-mails do plano gratuito pode manter um envio vencido como pendente com `next_attempt_at` por até sete dias; **Send Now** pode retornar `FreePlanEmailLimit` com `Retry-After`. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
+
+### Aprovação e troca de signatário
+
+Em planos elegíveis, configure **Assignment → Approval and Handoff** com os mesmos valores em **Estimate Cost** e **Create**. Em **Approvers (JSON)**, informe contatos distintos, por exemplo `[{"id":"<contact-id>","verification_method":"Email"}]`. Mantenha pelo menos um signatário.
+
+- Com o próprio código, o participante consulta **Get Workflow (Signer Side)**. Cada aprovador usa **Approve (Signer Side)** para aprovar sem assinar ou **Decline (Signer Side)** para recusar. A assinatura começa após todas as aprovações. Uma recusa interrompe o processo.
+- **Allow Handoff** permite que um signatário verificado por Email ou WhatsApp transfira os documentos pendentes uma vez. No envelope, use `allow_handoff`. Confira os documentos e os canais antes de usar **Hand Off (Signer Side)**.
+- Para substituir um signatário como remetente, use uma chave de API e execute **Preview Replacement** antes de **Replace Signer**. Confira o custo e preserve a ordem dos IDs. Em caso de conflito (409), consulte a prévia novamente.
+
+O **Assinafy Trigger** pode receber `document_approved`, `approval_rejected`, `signer_handoff` e `signer_replaced`. Para baixar o PDF original pendente, use **Signer Document → Download** com o código do signatário. Após a certificação, use **Download Certified Copy** com o token do link.
 
 ## Retenção de documentos e avisos por e-mail
 
@@ -95,7 +105,7 @@ A URL sempre contém um token derivado da credencial. **Verify Signature** tamb�
 | Contract | List, Get, Get Related, Set Terms, Renew, Terminate |
 | Scheduled Send | Schedule Assignment, Schedule Envelope, List, Cancel, Send Now |
 | Signer | Accept Terms (Signer Side), Confirm Data (Signer Side), Create, Delete, Download Signature (Signer Side), Find by Email, Get, Get Identity Verification (Signer Side), Get Self (Signer Side), List, Set Language (Signer Side), Start Identity Verification (Signer Side), Stop Reminders (Signer Side), Update, Upload Signature (Signer Side), Verify Code (Signer Side) |
-| Assignment | Create, Decide Identity Review, Decline (Signer Side), Download Identity Review Image, Estimate Cost, Estimate Resend Cost, Get Identity Review, Get Sign Page, Get Signer Capacities, List, List WhatsApp Notifications, Resend Notification, Reset Expiration, Sign (Signer Side) |
+| Assignment | Approve (Signer Side), Create, Decide Identity Review, Decline (Signer Side), Download Identity Review Image, Estimate Cost, Estimate Resend Cost, Get Identity Review, Get Sign Page, Get Signer Capacities, Get Workflow (Signer Side), Hand Off (Signer Side), List, List WhatsApp Notifications, Preview Replacement, Replace Signer, Resend Notification, Reset Expiration, Sign (Signer Side) |
 | Template | List, Get |
 | Team | Add Members, Create, Delete, Get Credential Reach, List, Move Contents, Move Document, Move Envelope, Move Template, Remove Member, Set Credential Reach, Update |
 | Tag | Create, List, Update, Delete |

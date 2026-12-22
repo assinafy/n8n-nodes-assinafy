@@ -101,7 +101,7 @@ export const envelopeDescription: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		description:
-			'Creation and estimate: name, signers and documents; optional message, reminder (daily, weekly or null) and max_total_credits. Add Document: ID, signer_ids, optional method, entries, expires_at, copy_receiver_ids and max_total_credits. Update: name, message (null clears), document_ids in full order. See the operation reference for payloads.',
+			'Create and Estimate Cost take name, signers and documents. Optional fields include allow_handoff, message, reminder (daily, weekly or null) and max_total_credits. Add Document takes ID, signer_ids and optional method, entries, expires_at, copy_receiver_ids and max_total_credits. Update accepts name, message (null clears) and document_ids in full order.',
 		displayOptions: { show: showOnly(['create', 'estimateCost', 'addDocument', 'update']) },
 	},
 	{ ...returnAllField, displayOptions: { show: showOnly(['list', 'getActivities']) } },

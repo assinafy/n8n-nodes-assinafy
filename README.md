@@ -58,13 +58,23 @@ For a **Field Definition** of type `choice`, supply 2–20 **Choices** and choos
 
 For templates, **Create From Template** may initially return `uploaded` with `assignment: null`; persist the document ID and wait for `pending_signature` plus an assignment. For contract tracking, upload first, then use **Contract → Set Terms**; preserve the document ID if terms fail. Renew and terminate with the `updated_at` precondition read from Get.
 
-For multiple documents, upload and wait for each PDF, then use **Envelope → Estimate Cost → Create** with a stable **Idempotency Key** and optional `max_total_credits` ceiling (zero is valid). Store the envelope ID, let each signer complete their documents, and download available artifacts as a ZIP. For embedded Email/WhatsApp signing, register an allowed origin, create the signer request with `embedded: true`, then **Embedded Signing → Create Session** and load its single-use iframe URL within five minutes. Biometric and certificate signers use the hosted flow. **Signer Document → Send Certified Copy** resends to the original signing contact after certification.
+For multiple documents, upload and wait for each PDF, then use **Envelope → Estimate Cost → Create** with a stable **Idempotency Key** and optional `max_total_credits` ceiling (zero is valid). Store the envelope ID, let each signer complete their documents, and download available artifacts as a ZIP. For embedded Email/WhatsApp signing, use an API key for both origin registration and session creation. Register an allowed origin, create the signer request with `embedded: true`, then **Embedded Signing → Create Session** and load its single-use iframe URL within five minutes. Biometric and certificate signers use the hosted flow. **Signer Document → Send Certified Copy** resends to the original signing contact after certification.
 
 On paid plans, choose daily or weekly **Automatic Reminders** on Assignment Create or set `reminder` in the envelope JSON. Each Email signer can receive up to five. With their own access code, signers can use **Set Language (Signer Side)** for future messages and **Stop Reminders (Signer Side)** for this request. Track delivery failures with **Get Notification History**. Opening events are estimates.
 
 Use **Document → Delete → Unassigned Only** for cleanup. It refuses to delete assigned documents. Cancel pending schedules separately. If the daily email limit returns `429 FreePlanEmailLimit`, wait for `Retry-After` and check the document before retrying.
 
 Creating a schedule requires an active paid plan or contract. Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. A free-plan email limit can keep a due send pending with `next_attempt_at` for up to seven days; **Send Now** can return `FreePlanEmailLimit` with `Retry-After`. Use **Document → Cancel** for an independent document awaiting signatures; cancel an open envelope through **Envelope → Cancel**.
+
+### Approvals and signer changes
+
+On eligible plans, use the same **Assignment → Approval and Handoff** options for **Estimate Cost** and **Create**. Enter distinct contacts in **Approvers (JSON)**, for example `[{"id":"<contact-id>","verification_method":"Email"}]`. Keep at least one signer.
+
+- Participants use their own code with **Get Workflow (Signer Side)**. Each approver uses **Approve (Signer Side)** to approve without signing or **Decline (Signer Side)** to reject. Signing starts after all approvals. A rejection stops the document.
+- **Allow Handoff** lets a verified Email or WhatsApp signer transfer pending documents once. For envelopes use `allow_handoff`. Confirm the document list and channels before using **Hand Off (Signer Side)**.
+- Senders use an API key for **Preview Replacement** and **Replace Signer**. Check invitation costs and preserve the order of document IDs. If the API returns 409, preview again before proceeding.
+
+Subscribe to `document_approved`, `approval_rejected`, `signer_handoff` and `signer_replaced` in **Assinafy Trigger**. Use **Signer Document → Download** with the signer code for the pending original PDF. After certification, use **Download Certified Copy** with the link token.
 
 ## Document retention and email notices
 
@@ -91,7 +101,7 @@ The URL always carries a credential-derived token. **Verify Signature** also ena
 | Contract | List, Get, Get Related, Set Terms, Renew, Terminate |
 | Scheduled Send | Schedule Assignment, Schedule Envelope, List, Cancel, Send Now |
 | Signer | Accept Terms (Signer Side), Confirm Data (Signer Side), Create, Delete, Download Signature (Signer Side), Find by Email, Get, Get Identity Verification (Signer Side), Get Self (Signer Side), List, Set Language (Signer Side), Start Identity Verification (Signer Side), Stop Reminders (Signer Side), Update, Upload Signature (Signer Side), Verify Code (Signer Side) |
-| Assignment | Create, Decide Identity Review, Decline (Signer Side), Download Identity Review Image, Estimate Cost, Estimate Resend Cost, Get Identity Review, Get Sign Page, Get Signer Capacities, List, List WhatsApp Notifications, Resend Notification, Reset Expiration, Sign (Signer Side) |
+| Assignment | Approve (Signer Side), Create, Decide Identity Review, Decline (Signer Side), Download Identity Review Image, Estimate Cost, Estimate Resend Cost, Get Identity Review, Get Sign Page, Get Signer Capacities, Get Workflow (Signer Side), Hand Off (Signer Side), List, List WhatsApp Notifications, Preview Replacement, Replace Signer, Resend Notification, Reset Expiration, Sign (Signer Side) |
 | Template | List, Get |
 | Team | Add Members, Create, Delete, Get Credential Reach, List, Move Contents, Move Document, Move Envelope, Move Template, Remove Member, Set Credential Reach, Update |
 | Tag | Create, List, Update, Delete |

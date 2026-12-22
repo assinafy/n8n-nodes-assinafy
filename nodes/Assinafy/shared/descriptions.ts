@@ -257,6 +257,17 @@ export const signingStepField: INodeProperties = {
 		'Optional signing order. Set every signer to a contiguous sequence starting at 1, or leave every signer at 0 to notify all at once.',
 };
 
+export const signerAccessCodeField: INodeProperties = {
+	displayName: 'Signer Access Code',
+	name: 'signerAccessCode',
+	type: 'string',
+	typeOptions: { password: true },
+	default: '',
+	required: true,
+	description:
+		'Access code from the participant’s notification. Sent as signer-access-code without workspace credentials.',
+};
+
 export const scrolledToEndField: INodeProperties = {
 	displayName: 'Scrolled to End',
 	name: 'scrolledToEnd',

@@ -5,7 +5,9 @@ import type { INodePropertyOptions } from 'n8n-workflow';
  * Source: https://api.assinafy.com.br/v1/docs and the Node/PHP SDKs.
  */
 export const WEBHOOK_EVENT_OPTIONS: INodePropertyOptions[] = [
+	{ name: 'Approval Rejected', value: 'approval_rejected' },
 	{ name: 'Assignment Created', value: 'assignment_created' },
+	{ name: 'Document Approved', value: 'document_approved' },
 	{ name: 'Document Contract Amended', value: 'document_contract_amended' },
 	{ name: 'Document Contract Amendment Updated', value: 'document_contract_amendment_updated' },
 	{ name: 'Document Contract Expired', value: 'document_contract_expired' },
@@ -32,12 +34,14 @@ export const WEBHOOK_EVENT_OPTIONS: INodePropertyOptions[] = [
 	{ name: 'Signer Created', value: 'signer_created' },
 	{ name: 'Signer Data Confirmed', value: 'signer_data_confirmed' },
 	{ name: 'Signer Email Verified', value: 'signer_email_verified' },
+	{ name: 'Signer Handoff', value: 'signer_handoff' },
 	{ name: 'Signer Identity Review Approved', value: 'signer_identity_review_approved' },
 	{ name: 'Signer Identity Review Rejected', value: 'signer_identity_review_rejected' },
 	{ name: 'Signer Identity Review Required', value: 'signer_identity_review_required' },
 	{ name: 'Signer Identity Verification Failed', value: 'signer_identity_verification_failed' },
 	{ name: 'Signer Identity Verified', value: 'signer_identity_verified' },
 	{ name: 'Signer Rejected Document', value: 'signer_rejected_document' },
+	{ name: 'Signer Replaced', value: 'signer_replaced' },
 	{ name: 'Signer Signed Document', value: 'signer_signed_document' },
 	{ name: 'Signer Viewed Document', value: 'signer_viewed_document' },
 	{ name: 'Signer Whatsapp Verified', value: 'signer_whatsapp_verified' },

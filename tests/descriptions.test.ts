@@ -49,9 +49,9 @@ describe('Resource Descriptions', () => {
 			'Whatsapp',
 		]);
 	});
-	it('advertises the latest version of each node in its codex', () => {
-		expect(actionMetadata.nodeVersion).toBe('2.0');
-		expect(triggerMetadata.nodeVersion).toBe('1.0');
+	it('uses codex format 1.0 with the latest version of each node', () => {
+		expect(actionMetadata).toMatchObject({ codexVersion: '1.0', nodeVersion: '2.0' });
+		expect(triggerMetadata).toMatchObject({ codexVersion: '1.0', nodeVersion: '1.0' });
 	});
 
 	it('keeps Verify Signature as a required top-level toggle that defaults to off', () => {
@@ -162,6 +162,7 @@ describe('Resource Descriptions', () => {
 		it('should include all expected assignment operations', () => {
 			const operations = getOperations(assignmentDescription);
 			expect(operations).toEqual([
+				'approve',
 				'create',
 				'decideIdentityReview',
 				'decline',
@@ -171,8 +172,12 @@ describe('Resource Descriptions', () => {
 				'getIdentityReview',
 				'getSignPage',
 				'getSignerCapacities',
+				'getWorkflow',
+				'handoff',
 				'list',
 				'listWhatsapp',
+				'previewReplacement',
+				'replaceSigner',
 				'resendNotification',
 				'resetExpiration',
 				'sign',
@@ -323,7 +328,7 @@ describe('Resource Descriptions', () => {
 			const fields = signerDocumentDescription.filter(
 				(property: any) => property.name === 'signerAccessCode',
 			);
-			expect(fields).toHaveLength(2);
+			expect(fields).toHaveLength(3);
 			for (const field of fields) {
 				expect((field.displayOptions?.show as any)?.resource).toEqual(['signerDocument']);
 			}
@@ -359,6 +364,30 @@ describe('Resource Descriptions', () => {
 		});
 	});
 });
+
+it.each([1, 2])(
+	'resolves original and saved signer downloads in node version %i',
+	(typeVersion) => {
+		const node = new Assinafy().description;
+		const resolve = (artifact?: string) =>
+			NodeHelpers.getNodeParameters(
+				node.properties,
+				{
+					resource: 'signerDocument',
+					operation: 'download',
+					signerAccessCode: 'code',
+					...(artifact ? { artifact } : {}),
+				},
+				true,
+				false,
+				{ typeVersion },
+				node,
+			);
+		expect(resolve()).toMatchObject({ artifact: 'original', signerAccessCode: 'code' });
+		expect(resolve('pades')?.artifact).toBe('pades');
+		expect(resolve('pades')).not.toHaveProperty('signerAccessCode');
+	},
+);
 
 it.each(['filters', 'searchFilters'])('exposes the document envelope filter in %s', (name) => {
 	const property = documentDescription.find((p) => p.name === name)!;

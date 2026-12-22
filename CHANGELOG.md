@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-22
+
+- Set approvers and allow a one-time signer handoff when estimating or creating a signature request.
+- Read participant roles, record approvals, transfer pending documents and preview or replace a pending signer.
+- Subscribe to approval, rejection, handoff and replacement events.
+- Use the signer access code to download a pending original PDF and reject expired-link pages.
+- Require API keys for embedded signing and workspace operations unavailable to OAuth applications.
+- Use codex format `1.0` for both n8n nodes.
+
 ## [1.16.1] - 2026-12-18
 
 - Update the local n8n runtime to 3.6.8 with Node.js 26.15.1 LTS and align the workflow types, node CLI and package scanner.
