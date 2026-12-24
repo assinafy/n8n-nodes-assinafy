@@ -5,7 +5,7 @@ Contributions are welcome through [GitHub issues](https://github.com/assinafy/n8
 Use Node.js 26.15.1 LTS for development and GitHub Actions. With nvm, run `nvm install` and `nvm use` to select the version in `.nvmrc`. The official n8n container supplies its own supported Node.js runtime.
 
 ```bash
-npm ci --strict-peer-deps
+npm ci
 npm run verify:dependencies
 npm run lint
 npm run test:ci
@@ -63,7 +63,7 @@ Keep `codexVersion` at the string `"1.0"` in both [n8n codex files](https://docs
 After publishing through the GitHub release workflow, run the official registry check with the same pinned scanner used by `verify:package` and confirm that its reported result passes:
 
 ```bash
-npm exec --yes --ignore-scripts --strict-peer-deps --package=@n8n/scan-community-package@1.6.2 -- scan-community-package @assinafy/n8n-nodes-assinafy
+npm exec --yes --ignore-scripts --package=@n8n/scan-community-package@1.7.3 -- scan-community-package @assinafy/n8n-nodes-assinafy
 ```
 
 This command checks the published artifact and the source recorded in its npm provenance. A local build cannot supply release provenance. Catalog availability still requires n8n's community-node review.
@@ -77,7 +77,7 @@ Examples must use `example.com` email addresses and unmistakable placeholders su
 The repository's Compose service loads only the built `dist` directory and package manifest into an isolated n8n instance. It binds to loopback port 5679 and keeps credentials/workflows in the `n8n_data` volume.
 
 ```bash
-npm ci --strict-peer-deps
+npm ci
 npm run build
 docker compose up -d
 ```

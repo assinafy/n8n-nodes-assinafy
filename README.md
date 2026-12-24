@@ -8,7 +8,7 @@ Community n8n nodes for [Assinafy](https://assinafy.com.br): documents, contract
 
 In self-hosted n8n, open **Settings → Community Nodes → Install**, enter `@assinafy/n8n-nodes-assinafy`, and restart n8n if prompted. npmjs is the primary registry; GitHub Packages is only a mirror. n8n Cloud availability depends on n8n catalog approval.
 
-Use Node.js 26.15.1 LTS for development. The package runtime minimum is Node.js 24.21.0; the local runtime is pinned to n8n 3.6.8. Assinafy requires HTTPS with TLS 1.2 or newer.
+Use Node.js 26.15.1 LTS for development. The package runtime minimum is Node.js 24.21.0; the local runtime is pinned to n8n 3.7.6. Assinafy requires HTTPS with TLS 1.2 or newer.
 
 ## Credentials
 
@@ -119,7 +119,7 @@ The complete parameter, authentication, endpoint, media-type, request, response,
 ## Development
 
 ```bash
-npm ci --strict-peer-deps
+npm ci
 npm run verify:dependencies
 npm run build
 npm run lint

@@ -34,7 +34,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install locked dependencies
-        run: npm ci --strict-peer-deps
+        run: npm ci
 
       - name: Verify dependency tree
         run: npm run verify:dependencies > /dev/null

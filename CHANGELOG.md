@@ -13,6 +13,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Upload DOC, DOCX and ODT files, which Assinafy converts to PDF.
 - Filter document searches by signature method and tags, and include usage counts when listing tags.
 - Turn the email about undeliverable signature requests on or off in the notification preferences.
+- Update the local n8n runtime to 3.7.6 and align the workflow types, node CLI and package scanner.
 
 ## [1.17.0] - 2026-12-22
 

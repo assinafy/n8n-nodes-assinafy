@@ -1,9 +1,7 @@
 {
 	"expires": "2027-01-12",
-	"reason": "Development-only n8n tooling pins Zod 3.25.76. Remove this exception when upstream dependencies can use a patched release. Production auditing has no exceptions.",
+	"reason": "The n8n community-node lint plugin requires css-select 6, which pins domutils 3. Development-only. Remove this exception when the plugin can use a patched release. Production auditing has no exceptions.",
 	"advisories": {
-		"zod": [
-			"GHSA-mrhx-c7xc-m3w5"
-		]
+		"domutils": ["GHSA-42h4-gpjh-8xhf", "GHSA-67qx-9g9r-35qr"]
 	}
 }
