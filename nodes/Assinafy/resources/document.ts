@@ -22,6 +22,7 @@ import {
 	signingStepField,
 	maxTotalCreditsField,
 	idempotencyKeyField,
+	requireSignatureImageField,
 	limitField,
 	returnAllField,
 	verificationMethodField,
@@ -36,6 +37,7 @@ import {
 	assertEmail,
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	normalizeTagFilter,
 	parseBinaryResponse,
 	parseJsonParam,
@@ -45,6 +47,16 @@ import {
 } from '../shared/utils';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const ZIP_SIGNATURE = Buffer.from('PK\x03\x04', 'latin1');
+/** Editable formats that the API converts to PDF, with the bytes that each file starts with. */
+const WORD_FORMATS: Record<string, { mimeType: string; signature: Buffer } | undefined> = {
+	doc: { mimeType: 'application/msword', signature: Buffer.from('d0cf11e0a1b11ae1', 'hex') },
+	docx: {
+		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		signature: ZIP_SIGNATURE,
+	},
+	odt: { mimeType: 'application/vnd.oasis.opendocument.text', signature: ZIP_SIGNATURE },
+};
 const READY_STATUSES = new Set([
 	'metadata_ready',
 	'pending_signature',
@@ -55,6 +67,28 @@ const READY_STATUSES = new Set([
 const FAILED_STATUSES = new Set(['failed', 'rejected_by_signer', 'rejected_by_user', 'expired']);
 
 const showOnly = showOnlyFor('document');
+
+const methodFilter: INodeProperties = {
+	displayName: 'Signature Method',
+	name: 'method',
+	type: 'options',
+	default: '',
+	description: 'Filter by assignment method',
+	options: [
+		{ name: 'Any', value: '' },
+		{ name: 'Virtual', value: 'virtual' },
+		{ name: 'Collect', value: 'collect' },
+	],
+};
+
+const tagsFilter: INodeProperties = {
+	displayName: 'Tag IDs',
+	name: 'tags',
+	type: 'string',
+	typeOptions: { multipleValues: true },
+	default: [],
+	description: 'Tag IDs to filter by. Assinafy returns documents that have all listed tags.',
+};
 
 export const documentDescription: INodeProperties[] = [
 	{
@@ -192,7 +226,7 @@ export const documentDescription: INodeProperties[] = [
 		default: 'data',
 		required: true,
 		description:
-			'Name of the binary property on the incoming item that contains the PDF file to upload',
+			'Name of the binary property on the incoming item that contains the PDF, DOC, DOCX or ODT file to upload',
 		displayOptions: { show: showOnly(['upload']) },
 	},
 	{
@@ -249,31 +283,13 @@ export const documentDescription: INodeProperties[] = [
 					{ name: 'Uploading', value: 'uploading' },
 				],
 			},
-			{
-				displayName: 'Signature Method',
-				name: 'method',
-				type: 'options',
-				default: '',
-				description: 'Filter by assignment method',
-				options: [
-					{ name: 'Any', value: '' },
-					{ name: 'Virtual', value: 'virtual' },
-					{ name: 'Collect', value: 'collect' },
-				],
-			},
+			methodFilter,
 			{
 				...sortField,
 				placeholder: '-updated_at',
 				description: 'Sort by name or updated_at; prefix with - for descending',
 			},
-			{
-				displayName: 'Tag IDs',
-				name: 'tags',
-				type: 'string',
-				typeOptions: { multipleValues: true },
-				default: [],
-				description: 'Tag IDs to filter by. Assinafy returns documents that have all listed tags.',
-			},
+			tagsFilter,
 		],
 	},
 
@@ -348,6 +364,7 @@ export const documentDescription: INodeProperties[] = [
 				],
 				description: 'Include whether every signer has signed and certification has yet to start',
 			},
+			methodFilter,
 			{
 				...sortField,
 				placeholder: '-updated_at',
@@ -360,6 +377,7 @@ export const documentDescription: INodeProperties[] = [
 				default: '',
 				description: 'Filter by document status (e.g. metadata_ready, pending_signature)',
 			},
+			tagsFilter,
 		],
 	},
 
@@ -470,6 +488,7 @@ export const documentDescription: INodeProperties[] = [
 				default: '',
 				description: 'Message to include in the signing invitation',
 			},
+			requireSignatureImageField,
 			{
 				displayName: 'Tag Names',
 				name: 'tags',
@@ -764,15 +783,18 @@ async function uploadDocument(
 	const fileName = fileNameParam || binary.fileName || 'document.pdf';
 
 	if (buffer.byteLength === 0) {
-		throw new NodeOperationError(this.getNode(), 'The uploaded PDF is empty', {
+		throw new NodeOperationError(this.getNode(), 'The uploaded file is empty', {
 			itemIndex,
 		});
 	}
 
-	if (!fileName.toLowerCase().endsWith('.pdf')) {
-		throw new NodeOperationError(this.getNode(), 'Only PDF files are supported by Assinafy', {
-			itemIndex,
-		});
+	const extension = /\.(pdf|docx?|odt)$/.exec(fileName.toLowerCase())?.[1];
+	if (!extension) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Only PDF, DOC, DOCX and ODT files are supported by Assinafy',
+			{ itemIndex },
+		);
 	}
 
 	if (buffer.byteLength > MAX_UPLOAD_BYTES) {
@@ -780,14 +802,24 @@ async function uploadDocument(
 			itemIndex,
 		});
 	}
-	const mimeType = assertBinaryFormat(
-		this,
-		buffer,
-		binary.mimeType || 'application/octet-stream',
-		['pdf'],
-		'Document upload',
-		itemIndex,
-	);
+	const word = WORD_FORMATS[extension];
+	if (word && !buffer.subarray(0, word.signature.length).equals(word.signature)) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`Document upload content does not match its .${extension} file name`,
+			{ itemIndex },
+		);
+	}
+	const mimeType =
+		word?.mimeType ??
+		assertBinaryFormat(
+			this,
+			buffer,
+			binary.mimeType || 'application/octet-stream',
+			['pdf'],
+			'Document upload',
+			itemIndex,
+		);
 
 	const form = new FormData();
 	const teamId = (this.getNodeParameter('teamId', itemIndex, '') as string).trim();
@@ -825,7 +857,7 @@ async function searchDocuments(
 	const filters = this.getNodeParameter('searchFilters', itemIndex, {}) as IDataObject;
 	return executeListOperation(this, itemIndex, {
 		path: `/accounts/${accountId}/documents/search`,
-		qs: cleanQs(filters),
+		qs: normalizeTagFilter(cleanQs(filters)),
 	});
 }
 
@@ -1126,6 +1158,8 @@ async function createFromTemplate(
 
 	if (additional.max_total_credits !== undefined)
 		body.max_total_credits = additional.max_total_credits;
+	if (additional.require_signature_image !== undefined)
+		body.require_signature_image = additional.require_signature_image;
 	const teamId = (this.getNodeParameter('teamId', itemIndex, '') as string).trim();
 	if (teamId) body.team_id = teamId;
 	if (additional.name) body.name = additional.name;
@@ -1140,13 +1174,12 @@ async function createFromTemplate(
 		}
 		if (editorFields.length > 0) body.editor_fields = editorFields;
 	}
-	const idempotencyKey = this.getNodeParameter('idempotencyKey', itemIndex, '') as string;
 	const tags = parseStringList(additional.tags);
 	if (tags.length > 0) body.tags = tags;
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/accounts/${accountId}/templates/${templateId}/documents`,
-		headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+		headers: idempotencyHeaders(this, itemIndex),
 		body,
 	});
 }

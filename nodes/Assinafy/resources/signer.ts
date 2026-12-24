@@ -303,7 +303,7 @@ export const signerDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showOnly(['confirmData']) },
 		description:
-			'Request body: { email?, whatsapp_phone_number?, has_accepted_terms? }. Saved full_name and government_id values are forwarded for compatibility. Response: the updated signer (ID, full name, email, WhatsApp number, government ID, terms acceptance).',
+			'Request body: { email?, whatsapp_phone_number?, has_accepted_terms? }. Saved full_name and government_id values are forwarded for compatibility. Response: { data: [] }.',
 		options: [
 			{
 				displayName: 'Accept Terms',

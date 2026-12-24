@@ -44,15 +44,15 @@ Cada signatário aceita um método de notificação. Estime o custo e confirme o
 
 Use **Sign As** para informar em que qualidade o contato assina a solicitação, o modelo ou o envelope. Se ele assinar uma solicitação direta em duas qualidades, informe o mesmo ID duas vezes com valores distintos em **Sign As** e os mesmos métodos, etapa e opção **Embedded**. Use as mesmas linhas na estimativa e na criação. O contato recebe um único convite.
 
-Para um campo **Field Definition** do tipo `choice`, informe de 2 a 20 opções em **Choices** e escolha um menu ou botões de opção. Para exigir a declaração de rolagem até o fim, marque **Require Scroll to End** em Assignment Create. Consulte a configuração em **Get Sign Page → Expand Scroll Requirement**. Ative **Scrolled to End** em Sign ou Sign Multiple somente após o signatário confirmar que chegou ao fim de cada documento da solicitação.
+Para um campo **Field Definition** do tipo `choice`, informe de 2 a 20 opções em **Choices** e escolha um menu ou botões de opção. Para exigir a declaração de rolagem até o fim, marque **Require Scroll to End** em Assignment Create. Consulte a configuração em **Get Sign Page → Expand Scroll Requirement**. **Require Signature Image** exige que o signatário salve antes uma imagem da assinatura. Ative **Scrolled to End** em Sign ou Sign Multiple somente após o signatário confirmar que chegou ao fim de cada documento da solicitação.
 
 ## Fluxo completo de documentos
 
-1. Use **Document → Upload** para enviar um PDF não vazio de até 25 MB e salve o ID.
+1. Use **Document → Upload** para enviar um arquivo PDF, DOC, DOCX ou ODT não vazio de até 25 MB e salve o ID.
 2. Use **Document → Wait Until Ready** até os metadados ficarem prontos. Isso não garante que o arquivo certificado já exista.
 3. Use **Signer → Create** ou reutilize um signatário. Informe email/WhatsApp e o `government_id` exigido pelo método.
 4. Execute **Assignment → Estimate Cost**; pare se faltarem recursos ou funcionalidades do plano.
-5. Execute **Assignment → Create** uma única vez e salve os IDs do assignment e dos signatários. Use etapas contíguas ou omita todas.
+5. Execute **Assignment → Create** com uma **Idempotency Key** estável e salve os IDs do assignment e dos signatários. Use etapas contíguas ou omita todas.
 6. O signatário recebe um código, confirma dados/termos, conclui OTP ou captura biométrica quando necessário e assina. Certificado digital permanece no fluxo do navegador da Assinafy.
 7. Execute o **Assinafy Trigger** em outro workflow. Elimine duplicidades por `webhook-id`, rote por evento e trate falha de processamento, recusa e expiração como falhas finais.
 8. Depois de todas as assinaturas, consulte **Document → Get** até o status `certificated` e a disponibilidade do arquivo solicitado. `document_metadata_ready` e todos os signatários concluídos não garantem o arquivo.

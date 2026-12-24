@@ -118,3 +118,12 @@ it('creates a tag and deletes only the selected ID without forcing detachment', 
 	});
 	expect(lastAuth(requests).qs).toBeUndefined();
 });
+
+it('expands tag usage details', async () => {
+	const { ctx, requests } = makeCtx(
+		{ returnAll: false, limit: 5, filters: { expand: ['in_use', 'documents_count'] } },
+		{ response: [] },
+	);
+	await executeTag.call(ctx, 0, 'list');
+	expect(lastAuth(requests).qs).toEqual({ expand: 'in_use,documents_count', 'per-page': 5 });
+});

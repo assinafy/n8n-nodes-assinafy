@@ -42,15 +42,15 @@ One notification method is allowed per signer. Estimate cost and confirm availab
 
 Use **Sign As** to specify a capacity on an assignment, template role or envelope signer. If one contact signs a direct assignment in two capacities, include the same ID twice with distinct capacities and matching methods, step and embedded setting. Use the same rows for the estimate and creation. The signer receives one invitation.
 
-For a **Field Definition** of type `choice`, supply 2–20 **Choices** and choose a menu or radio buttons. To require a scroll declaration, select **Require Scroll to End** on Assignment Create. Read the setting with **Get Sign Page → Expand Scroll Requirement**. Enable **Scrolled to End** on Sign or Sign Multiple only after the signer confirms reaching the end of every document in that request.
+For a **Field Definition** of type `choice`, supply 2–20 **Choices** and choose a menu or radio buttons. To require a scroll declaration, select **Require Scroll to End** on Assignment Create. Read the setting with **Get Sign Page → Expand Scroll Requirement**. **Require Signature Image** asks signers to save a signature image first. Enable **Scrolled to End** on Sign or Sign Multiple only after the signer confirms reaching the end of every document in that request.
 
 ## Complete document flow
 
-1. **Document → Upload** a non-empty PDF up to 25 MB and persist its ID. Set **Team ID** on Upload or Create From Template to restrict visibility. A team template assigns its own team to future documents. Documents without a team are workspace-visible.
+1. **Document → Upload** a non-empty PDF, DOC, DOCX or ODT file up to 25 MB and persist its ID. Set **Team ID** on Upload or Create From Template to restrict visibility. A team template assigns its own team to future documents. Documents without a team are workspace-visible.
 2. **Document → Wait Until Ready** until metadata is ready. This does not promise that a certified artifact exists.
 3. **Signer → Create** or reuse a signer. Add email/WhatsApp and `government_id` required by the chosen method.
 4. **Assignment → Estimate Cost**; stop when resources or plan features are insufficient.
-5. **Assignment → Create** once, then persist the assignment and signer IDs. Use contiguous signing steps or omit all steps. For `collect`, fields can identify the signers. Add **Copy Receivers** by signer ID.
+5. **Assignment → Create** with a stable **Idempotency Key**, then persist the assignment and signer IDs. Use contiguous signing steps or omit all steps. For `collect`, fields can identify the signers. Add **Copy Receivers** by signer ID.
 6. The signer receives a code, confirms data/terms, completes OTP or biometric capture when required, and signs. Digital-certificate signing stays in Assinafy's browser flow.
 7. Run **Assinafy Trigger** in a separate workflow. Deduplicate on `webhook-id`, route by event, and treat `document_processing_failed`, rejection and expiry as terminal failures.
 8. After all signatures, read **Document → Get** until status is `certificated` and the requested artifact is available. `document_metadata_ready` and all signers completed are not artifact-readiness signals.

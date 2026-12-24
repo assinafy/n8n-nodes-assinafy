@@ -296,6 +296,15 @@ export const maxTotalCreditsField: INodeProperties = {
 		'Spending ceiling for this request. Use total_credits from Estimate Cost; zero refuses any credit charge. Omit this field for no ceiling.',
 };
 
+export const requireSignatureImageField: INodeProperties = {
+	displayName: 'Require Signature Image',
+	name: 'require_signature_image',
+	type: 'boolean',
+	default: false,
+	description:
+		'Whether each signer needs a saved signature image before signing. Digital Certificate signers are exempt. Collect assignments always need one.',
+};
+
 export const idempotencyKeyField: INodeProperties = {
 	displayName: 'Idempotency Key',
 	name: 'idempotencyKey',

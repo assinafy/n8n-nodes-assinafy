@@ -137,6 +137,7 @@ describe('workspace request construction', () => {
 			ContractExpiring: true,
 			ContractExpired: false,
 			PlanLimitNear: false,
+			SignerEmailFailed: false,
 			PlanLimitReached: true,
 			ContractRenewed: true,
 		};

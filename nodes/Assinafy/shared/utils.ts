@@ -158,6 +158,15 @@ export function signatureQuery(ctx: IExecuteFunctions, itemIndex: number): IData
 	return qs;
 }
 
+/** Header for creation routes that can answer the first result again after a lost response. */
+export function idempotencyHeaders(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+): IDataObject | undefined {
+	const key = ctx.getNodeParameter('idempotencyKey', itemIndex, '') as string;
+	return key ? { 'Idempotency-Key': key } : undefined;
+}
+
 export type SignerRouteAuth = 'signerAccessCode' | 'workspaceCredentials';
 
 /**

@@ -820,6 +820,19 @@ d('LIVE sandbox integration (real SDK code paths)', () => {
 		)) as any;
 		expect(currentDocument.json.id).toBe(signPage.json.id);
 
+		const signerCopy = (await executeSignerDocument.call(
+			liveCtx({
+				signerId,
+				documentId: currentDocument.json.id,
+				signerAccessCode: SIGNER_ACCESS_CODE,
+				artifact: 'original',
+				binaryOutputProperty: 'data',
+			}),
+			0,
+			'download',
+		)) as any;
+		expect(signerCopy.binary.data).toBeDefined();
+
 		const documents = (await executeSignerDocument.call(
 			liveCtx({
 				signerAccessCode: SIGNER_ACCESS_CODE,
@@ -990,19 +1003,6 @@ d('LIVE sandbox integration (real SDK code paths)', () => {
 					'getPublicInfo',
 				)) as any;
 				expect(publicInfo.json.id).toBe(documentId);
-
-				// Public artifact route: no credentials or access code are sent.
-				const signerCopy = (await executeSignerDocument.call(
-					liveCtx({
-						signerId: signerIds[0],
-						documentId,
-						artifact: 'original',
-						binaryOutputProperty: 'data',
-					}),
-					0,
-					'download',
-				)) as any;
-				expect(signerCopy.binary.data).toBeDefined();
 
 				const tokenDelivery = (await executeDocument.call(
 					liveCtx({

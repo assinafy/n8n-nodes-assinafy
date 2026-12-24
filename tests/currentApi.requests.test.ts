@@ -369,13 +369,17 @@ it('preserves template credit ceilings, embedded signers and idempotency keys', 
 	const { ctx, requests } = makeCtx({
 		templateId: 'template',
 		templateSigners: { signer: [{ role_id: 'role', id: 's', embedded: true }] },
-		additionalFields: { max_total_credits: 0 },
+		additionalFields: { max_total_credits: 0, require_signature_image: false },
 		idempotencyKey: 'stable-key',
 	});
 	await executeDocument.call(ctx, 0, 'createFromTemplate');
 	expect(lastAuth(requests)).toMatchObject({
 		headers: { 'Idempotency-Key': 'stable-key' },
-		body: { signers: [{ role_id: 'role', id: 's', embedded: true }], max_total_credits: 0 },
+		body: {
+			signers: [{ role_id: 'role', id: 's', embedded: true }],
+			max_total_credits: 0,
+			require_signature_image: false,
+		},
 	});
 });
 it('requests envelope expansion and switches signer documents explicitly', async () => {

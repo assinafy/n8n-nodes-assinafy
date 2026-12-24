@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-24
+
+- Send an idempotency key when creating an assignment, so that a retry returns the original assignment without another charge.
+- Require a saved signature image when creating an assignment or a document from a template.
+- Use Return All or Limit (50 by default) when searching signer documents, filter the search by status, method and order, and filter lists and searches by tag.
+- Upload DOC, DOCX and ODT files, which Assinafy converts to PDF.
+- Filter document searches by signature method and tags, and include usage counts when listing tags.
+- Turn the email about undeliverable signature requests on or off in the notification preferences.
+
 ## [1.17.0] - 2026-12-22
 
 - Set approvers and allow a one-time signer handoff when estimating or creating a signature request.

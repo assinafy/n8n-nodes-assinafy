@@ -15,6 +15,8 @@ import {
 import {
 	assignmentIdField,
 	embeddedSignerField,
+	idempotencyKeyField,
+	requireSignatureImageField,
 	signAsField,
 	notificationMethodsField,
 	signingStepField,
@@ -31,6 +33,7 @@ import {
 	asArray,
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	parseJsonObject,
 	parseJsonParam,
 	parseBinaryResponse,
@@ -309,8 +312,10 @@ export const assignmentDescription: INodeProperties[] = [
 				default: false,
 				description: 'Whether each signer must declare scrolling to the end before signing',
 			},
+			requireSignatureImageField,
 		],
 	},
+	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['create']) } },
 	{
 		displayName: 'Entries (JSON)',
 		name: 'entries',
@@ -832,6 +837,8 @@ function buildAssignmentBody(
 		const additional = this.getNodeParameter('additionalFields', itemIndex, {}) as IDataObject;
 		if (additional.require_scroll_to_end !== undefined)
 			body.require_scroll_to_end = additional.require_scroll_to_end;
+		if (additional.require_signature_image !== undefined)
+			body.require_signature_image = additional.require_signature_image;
 		if (additional.max_total_credits !== undefined)
 			body.max_total_credits = additional.max_total_credits;
 		if (additional.message) body.message = additional.message;
@@ -865,6 +872,7 @@ async function createAssignment(this: IExecuteFunctions, itemIndex: number): Pro
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/documents/${documentId}/assignments`,
+		headers: idempotencyHeaders(this, itemIndex),
 		body,
 	});
 }

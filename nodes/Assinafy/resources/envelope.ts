@@ -16,6 +16,7 @@ import {
 import {
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	parseBinaryResponse,
 	parseJsonObject,
 	showOnly as showOnlyFor,
@@ -101,7 +102,7 @@ export const envelopeDescription: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		description:
-			'Create and Estimate Cost take name, signers and documents. Optional fields include allow_handoff, message, reminder (daily, weekly or null) and max_total_credits. Add Document takes ID, signer_ids and optional method, entries, expires_at, copy_receiver_ids and max_total_credits. Update accepts name, message (null clears) and document_ids in full order.',
+			'Create and Estimate Cost take name, signers and documents. Optional fields include allow_handoff, message, reminder (daily, weekly or null), require_signature_image and max_total_credits. Add Document takes ID, signer_ids and optional method, entries, expires_at, copy_receiver_ids and max_total_credits. Update accepts name, message (null clears) and document_ids in full order.',
 		displayOptions: { show: showOnly(['create', 'estimateCost', 'addDocument', 'update']) },
 	},
 	{ ...returnAllField, displayOptions: { show: showOnly(['list', 'getActivities']) } },
@@ -223,10 +224,6 @@ export async function executeEnvelope(
 			'Envelope',
 			itemIndex,
 		);
-		const key =
-			operation === 'create'
-				? (this.getNodeParameter('idempotencyKey', itemIndex, '') as string)
-				: '';
 		const suffix =
 			operation === 'estimateCost'
 				? '/estimate-cost'
@@ -238,7 +235,7 @@ export async function executeEnvelope(
 				method: operation === 'update' ? 'PATCH' : 'POST',
 				path: path + suffix,
 				body,
-				headers: key ? { 'Idempotency-Key': key } : undefined,
+				headers: operation === 'create' ? idempotencyHeaders(this, itemIndex) : undefined,
 			}),
 		);
 	}

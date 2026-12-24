@@ -16,6 +16,7 @@ import {
 	cleanQs,
 	extractRequiredId,
 	normalizeHexColor,
+	parseStringList,
 	showOnly as showOnlyFor,
 	wrap,
 } from '../shared/utils';
@@ -70,7 +71,23 @@ export const tagDescription: INodeProperties[] = [
 		placeholder: 'Add Filter',
 		default: {},
 		displayOptions: { show: showOnly(['list']) },
-		options: [{ ...searchField }],
+		options: [
+			{
+				displayName: 'Expand',
+				name: 'expand',
+				type: 'multiOptions',
+				default: [],
+				description:
+					'Usage details to include. In a workspace with teams, some need access to every team.',
+				options: [
+					{ name: 'Default for Templates Count', value: 'default_for_templates_count' },
+					{ name: 'Documents Count', value: 'documents_count' },
+					{ name: 'In Use', value: 'in_use' },
+					{ name: 'Templates Count', value: 'templates_count' },
+				],
+			},
+			{ ...searchField },
+		],
 	},
 
 	{
@@ -163,7 +180,7 @@ async function listTags(this: IExecuteFunctions, itemIndex: number): Promise<INo
 	const filters = this.getNodeParameter('filters', itemIndex, {}) as IDataObject;
 	return executeListOperation(this, itemIndex, {
 		path: `/accounts/${accountId}/tags`,
-		qs: cleanQs(filters),
+		qs: cleanQs({ ...filters, expand: parseStringList(filters.expand).join(',') }),
 	});
 }
 

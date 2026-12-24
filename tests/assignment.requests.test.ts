@@ -644,3 +644,31 @@ describe('approval, handoff and replacement', () => {
 		expect(requests).toHaveLength(0);
 	});
 });
+
+it.each([true, false, null])('creates with require_signature_image %j', async (value) => {
+	const { ctx, requests } = makeCtx({
+		documentId: 'd',
+		signers: { signer: [{ id: 's' }] },
+		additionalFields: { require_signature_image: value },
+	});
+	await executeAssignment.call(ctx, 0, 'create');
+	expect(lastAuth(requests).body).toEqual({
+		method: 'virtual',
+		signers: [{ id: 's' }],
+		require_signature_image: value,
+	});
+});
+
+it('sends an idempotency key only when creating', async () => {
+	const { ctx, requests } = makeCtx({
+		documentId: 'd',
+		signers: { signer: [{ id: 's' }] },
+		idempotencyKey: 'send-1',
+		additionalFields: { require_signature_image: true },
+	});
+	await executeAssignment.call(ctx, 0, 'create');
+	expect(lastAuth(requests).headers['Idempotency-Key']).toBe('send-1');
+	await executeAssignment.call(ctx, 0, 'estimateCost');
+	expect(lastAuth(requests).headers).not.toHaveProperty('Idempotency-Key');
+	expect(lastAuth(requests).body).not.toHaveProperty('require_signature_image');
+});

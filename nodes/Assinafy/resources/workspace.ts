@@ -121,6 +121,13 @@ const notificationPreferences: INodeProperties[] = [
 		description: 'Whether to email when a signer declines to sign',
 	},
 	{
+		displayName: 'Signer Email Failed',
+		name: 'SignerEmailFailed',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to email when a signature request email cannot be delivered',
+	},
+	{
 		displayName: 'Signer WhatsApp Failed',
 		name: 'SignerWhatsappFailed',
 		type: 'boolean',

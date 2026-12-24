@@ -45,8 +45,50 @@ describe('signerDocument request construction (signer-side, no auth)', () => {
 		const req = lastPublic(requests);
 		expect(req.method).toBe('GET');
 		expect(req.url).toBe(`${BASE}/signers/sig_1/documents/search`);
-		expect(req.qs).toEqual({ 'signer-access-code': 'code123', search: 'contract' });
+		expect(req.qs).toEqual({
+			'signer-access-code': 'code123',
+			search: 'contract',
+			'per-page': 50,
+		});
 		expect(result[0].json).toEqual({ id: 'd1' });
+	});
+
+	it.each(['list', 'search'])('%s sends every filter and reads all pages', async (operation) => {
+		const { ctx, requests, httpRequestWithAuthentication } = makeCtx({
+			authenticateWith: 'workspaceCredentials',
+			signerId: 'sig_1',
+			search: 'top level',
+			envelopeId: 'env_1',
+			returnAll: true,
+			filters: {
+				status: 'pending_signature,certificated',
+				method: 'collect',
+				sort: '-updated_at',
+				tags: 'tag_1, tag_2',
+				search: 'filter',
+			},
+		});
+		httpRequestWithAuthentication.mockImplementation(async (_type: string, options: any) => {
+			requests.push({ auth: true, options });
+			return {
+				body: { status: 200, data: [{ id: `d${options.qs.page}` }] },
+				headers: { 'x-pagination-page-count': '2' },
+			} as any;
+		});
+		await expect(executeSignerDocument.call(ctx, 0, operation)).resolves.toEqual([
+			{ json: { id: 'd1' } },
+			{ json: { id: 'd2' } },
+		]);
+		expect(requests[1].options.qs).toEqual({
+			status: 'pending_signature,certificated',
+			method: 'collect',
+			sort: '-updated_at',
+			tags: 'tag_1,tag_2',
+			search: operation === 'list' ? 'filter' : 'top level',
+			envelope_id: 'env_1',
+			page: 2,
+			'per-page': 50,
+		});
 	});
 
 	it.each(['list', 'search'])(

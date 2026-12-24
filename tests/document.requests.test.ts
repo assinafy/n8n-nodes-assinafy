@@ -26,7 +26,7 @@ describe('document request construction', () => {
 			{ binaryMeta: { fileName: 'note.txt', mimeType: 'text/plain' } },
 		);
 		await expect(executeDocument.call(ctx as any, 0, 'upload')).rejects.toThrow(
-			'Only PDF files are supported',
+			'Only PDF, DOC, DOCX and ODT files are supported',
 		);
 	});
 
@@ -641,3 +641,31 @@ it.each([true, false])(
 		expect(lastAuth(requests).qs).toEqual(unassignedOnly ? { unassigned_only: true } : undefined);
 	},
 );
+
+it.each([
+	['doc', 'd0cf11e0a1b11ae1', 'application/msword'],
+	['docx', '504b0304', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+	['odt', '504b0304', 'application/vnd.oasis.opendocument.text'],
+])('uploads .%s only when its content matches', async (extension, signature, mimeType) => {
+	const params = { binaryPropertyName: 'data', fileName: `Contract.${extension.toUpperCase()}` };
+	const { ctx, requests } = makeCtx(params, {
+		binaryBuffer: Buffer.from(`${signature}00`, 'hex'),
+		binaryMeta: { mimeType: 'application/octet-stream' },
+	});
+	await executeDocument.call(ctx, 0, 'upload');
+	expect((lastAuth(requests).body.get('file') as unknown as { type: string }).type).toBe(mimeType);
+	const invalid = makeCtx(params, { binaryBuffer: Buffer.from('%PDF-1.4') });
+	await expect(executeDocument.call(invalid.ctx, 0, 'upload')).rejects.toThrow(
+		`does not match its .${extension} file name`,
+	);
+	expect(invalid.requests).toHaveLength(0);
+});
+
+it('searches documents by method and tags', async () => {
+	const { ctx, requests } = makeCtx(
+		{ returnAll: false, limit: 5, searchFilters: { method: 'collect', tags: ['t1', 't2'] } },
+		{ response: [] },
+	);
+	await executeDocument.call(ctx, 0, 'search');
+	expect(lastAuth(requests).qs).toEqual({ method: 'collect', tags: 't1,t2', 'per-page': 5 });
+});

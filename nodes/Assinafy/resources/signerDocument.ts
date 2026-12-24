@@ -14,9 +14,9 @@ import {
 	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
-	asArray,
 	cleanQs,
 	extractRequiredId,
+	normalizeTagFilter,
 	parseBinaryResponse,
 	parseStringList,
 	requireAccessCode,
@@ -95,10 +95,10 @@ export const signerDocumentDescription: INodeProperties[] = [
 			},
 		],
 	},
-	{ ...returnAllField, displayOptions: { show: showOnly(['list']) } },
+	{ ...returnAllField, displayOptions: { show: showOnly(['list', 'search']) } },
 	{
 		...limitField,
-		displayOptions: { show: { ...showOnly(['list']), returnAll: [false] } },
+		displayOptions: { show: { ...showOnly(['list', 'search']), returnAll: [false] } },
 	},
 
 	// list/search accept either a signer access code or the workspace credentials
@@ -167,9 +167,8 @@ export const signerDocumentDescription: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Filter',
 		default: {},
-		displayOptions: { show: showOnly(['list']) },
+		displayOptions: { show: showOnly(['list', 'search']) },
 		options: [
-			{ displayName: 'Status', name: 'status', type: 'string', default: '' },
 			{
 				displayName: 'Method',
 				name: 'method',
@@ -181,8 +180,36 @@ export const signerDocumentDescription: INodeProperties[] = [
 					{ name: 'Collect', value: 'collect' },
 				],
 			},
-			{ displayName: 'Search', name: 'search', type: 'string', default: '' },
-			{ displayName: 'Sort', name: 'sort', type: 'string', default: '' },
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				description: 'Partial match on document name, signer name or signer email',
+				displayOptions: { show: { '/operation': ['list'] } },
+			},
+			{
+				displayName: 'Sort',
+				name: 'sort',
+				type: 'string',
+				default: '',
+				description: 'Sort by name or updated_at; prefix with - for descending',
+			},
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'string',
+				default: '',
+				description: 'One status, or several separated by commas',
+			},
+			{
+				displayName: 'Tag IDs',
+				name: 'tags',
+				type: 'string',
+				default: '',
+				description:
+					'Comma-separated tag IDs a document must all have. Ignored with a signer access code.',
+			},
 		],
 	},
 
@@ -280,7 +307,7 @@ export async function executeSignerDocument(
 		case 'list':
 			return listDocuments.call(this, itemIndex);
 		case 'search':
-			return (await searchDocuments.call(this, itemIndex)).map((doc) => ({ json: doc }));
+			return listDocuments.call(this, itemIndex, true);
 		case 'signMultiple':
 			return wrap(await signMultiple.call(this, itemIndex));
 		case 'declineMultiple':
@@ -294,25 +321,6 @@ export async function executeSignerDocument(
 				{ itemIndex },
 			);
 	}
-}
-
-async function searchDocuments(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject[]> {
-	const { qs, skipAuth } = resolveSignerRouteAuth(this, itemIndex, 'signerAccessCode');
-	const signerId = extractRequiredId(this, 'signerId', 'Signer ID', itemIndex);
-	const search = (this.getNodeParameter('search', itemIndex, '') as string).trim();
-	const response = await assinafyApiRequest<IDataObject[]>(this, {
-		method: 'GET',
-		path: `/signers/${signerId}/documents/search`,
-		qs: {
-			...qs,
-			...cleanQs({
-				search,
-				envelope_id: this.getNodeParameter('envelopeId', itemIndex, '') as string,
-			}),
-		},
-		skipAuth,
-	});
-	return asArray<IDataObject>(response);
 }
 
 async function getCurrent(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
@@ -329,22 +337,22 @@ async function getCurrent(this: IExecuteFunctions, itemIndex: number): Promise<I
 	});
 }
 
+/** The full (list) or compact (search) representation of the documents a signer is party to. */
 async function listDocuments(
 	this: IExecuteFunctions,
 	itemIndex: number,
+	search = false,
 ): Promise<INodeExecutionData[]> {
 	const { qs, skipAuth } = resolveSignerRouteAuth(this, itemIndex, 'signerAccessCode');
 	const signerId = extractRequiredId(this, 'signerId', 'Signer ID', itemIndex);
-	const filters = this.getNodeParameter('filters', itemIndex, {}) as IDataObject;
+	const filters = { ...(this.getNodeParameter('filters', itemIndex, {}) as IDataObject) };
+	filters.envelope_id = this.getNodeParameter('envelopeId', itemIndex, '') as string;
+	if (search) {
+		filters.search = (this.getNodeParameter('search', itemIndex, '') as string).trim();
+	}
 	return executeListOperation(this, itemIndex, {
-		path: `/signers/${signerId}/documents`,
-		qs: {
-			...qs,
-			...cleanQs({
-				...filters,
-				envelope_id: this.getNodeParameter('envelopeId', itemIndex, '') as string,
-			}),
-		},
+		path: `/signers/${signerId}/documents${search ? '/search' : ''}`,
+		qs: { ...qs, ...normalizeTagFilter(cleanQs(filters)) },
 		skipAuth,
 	});
 }
