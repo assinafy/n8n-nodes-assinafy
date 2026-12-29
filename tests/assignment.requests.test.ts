@@ -182,18 +182,42 @@ describe('assignment request construction', () => {
 		});
 	});
 
-	it('estimates collect cost from entries without requiring signers', async () => {
+	it('requires a signer row to estimate a collect assignment', async () => {
 		const { ctx, requests } = makeCtx({
 			documentId: 'doc_1',
 			method: 'collect',
 			signers: {},
 			entries: '[{"page_id":"p1","fields":[]}]',
 		});
-		await executeAssignment.call(ctx as any, 0, 'estimateCost');
+		await expect(executeAssignment.call(ctx, 0, 'estimateCost')).rejects.toThrow(
+			'At least one signer is required',
+		);
+		expect(requests).toHaveLength(0);
+	});
+
+	it('creates a collect assignment that infers signers from entries', async () => {
+		const { ctx, requests } = makeCtx({
+			documentId: 'doc_1',
+			method: 'collect',
+			signers: {},
+			entries: '[{"page_id":"p1","fields":[]}]',
+		});
+		await executeAssignment.call(ctx as any, 0, 'create');
 		expect(lastAuth(requests).body).toEqual({
 			method: 'collect',
 			entries: [{ page_id: 'p1', fields: [] }],
 		});
+	});
+
+	it('estimates a collect assignment without field placements', async () => {
+		const { ctx, requests } = makeCtx({
+			documentId: 'doc_1',
+			method: 'collect',
+			signers: { signer: [{ id: 's' }] },
+			entries: '[]',
+		});
+		await executeAssignment.call(ctx, 0, 'estimateCost');
+		expect(lastAuth(requests).body).toEqual({ method: 'collect', signers: [{ id: 's' }] });
 	});
 
 	it('resets the expiration date', async () => {
@@ -479,8 +503,6 @@ it('infers collect signers from placements and maps the saved copy receiver fiel
 		expires_at: 0,
 		max_total_credits: 0,
 	});
-	await executeAssignment.call(ctx, 0, 'estimateCost');
-	expect(lastAuth(requests).body).toEqual({ method: 'collect', entries });
 });
 
 it.each([
@@ -562,6 +584,37 @@ describe('approval, handoff and replacement', () => {
 			});
 		},
 	);
+
+	it.each(['create', 'estimateCost'])('sends signer privacy on %s', async (operation) => {
+		const signerPrivacy = { hide_signers: true, hide_signer_count: false };
+		const { ctx, requests } = makeCtx({
+			...ids,
+			signers: { signer: [{ id: 'signer' }] },
+			signerPrivacy,
+		});
+		await executeAssignment.call(ctx, 0, operation);
+		expect(lastAuth(requests).body).toEqual({
+			method: 'virtual',
+			signers: [{ id: 'signer' }],
+			...signerPrivacy,
+		});
+	});
+
+	it('keeps the name and required flag a collect field has on this document', async () => {
+		const entries = [
+			{
+				page_id: 'p',
+				fields: [{ signer_id: 's', field_id: 'f', field_name: 'Role', field_required: false }],
+			},
+		];
+		const { ctx, requests } = makeCtx({
+			...ids,
+			method: 'collect',
+			entries: JSON.stringify(entries),
+		});
+		await executeAssignment.call(ctx, 0, 'create');
+		expect(lastAuth(requests).body).toEqual({ method: 'collect', entries });
+	});
 
 	it.each([
 		{ approvers: {} },

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -29,6 +29,7 @@ const paths = report.files.map(({ path }) => path);
 const required = [
 	...manifest.n8n.credentials,
 	...manifest.n8n.nodes,
+	...manifest.n8n.nodes.map((path) => `${path}on`),
 	'docs/OPERATIONS.md',
 	'CHANGELOG.md',
 	'CONTRIBUTING.md',
@@ -72,6 +73,8 @@ try {
 	if (!compiledScan.passed) {
 		throw new Error(`Compiled package scan failed: ${compiledScan.details ?? compiledScan.message}`);
 	}
+	// Keep the exact archive that passed when the caller names a destination.
+	if (process.argv[2]) copyFileSync(join(packageDir, tarball.filename), process.argv[2]);
 } finally {
 	rmSync(packageDir, { recursive: true, force: true });
 }

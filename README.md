@@ -66,6 +66,10 @@ Use **Document → Delete → Unassigned Only** for cleanup. It refuses to delet
 
 Creating a schedule requires an active paid plan or contract. Scheduled sends accept the complete assignment/envelope body plus `send_at`; persist the returned ID, poll **Scheduled Send → List**, and follow the created assignment/envelope through certification. They reserve no credits; retain a `max_total_credits` ceiling for send time. A free-plan email limit can keep a due send pending with `next_attempt_at` for up to seven days; **Send Now** can return `FreePlanEmailLimit` with `Retry-After`. Use **Document → Cancel** for an independent document awaiting signatures; cancel an open envelope through **Envelope → Cancel**.
 
+### Signer privacy
+
+On paid plans, set **Signer Privacy → Hide Signers** to hide signers from each other, and add **Hide Signer Count** to withhold how many they are. Use the same values in the estimate and the creation; they are fixed afterwards. For envelopes and scheduled sends, add `hide_signers` and `hide_signer_count` to the JSON body. Not available with Digital Certificate signers. When replacing a signer's email or WhatsApp number, **Signer → Update → Cancel Previous Links** disables links already sent that open without a typed code; then use **Resend Notification**.
+
 ### Approvals and signer changes
 
 On eligible plans, use the same **Assignment → Approval and Handoff** options for **Estimate Cost** and **Create**. Enter distinct contacts in **Approvers (JSON)**, for example `[{"id":"<contact-id>","verification_method":"Email"}]`. Keep at least one signer.
@@ -75,6 +79,8 @@ On eligible plans, use the same **Assignment → Approval and Handoff** options 
 - Senders use an API key for **Preview Replacement** and **Replace Signer**. Check invitation costs and preserve the order of document IDs. If the API returns 409, preview again before proceeding.
 
 Subscribe to `document_approved`, `approval_rejected`, `signer_handoff` and `signer_replaced` in **Assinafy Trigger**. Use **Signer Document → Download** with the signer code for the pending original PDF. After certification, use **Download Certified Copy** with the link token.
+
+Set an **Idempotency Key** on uploads and on every Create operation that offers it, and repeat the same key after a timeout to get the original result.
 
 ## Document retention and email notices
 

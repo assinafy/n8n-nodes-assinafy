@@ -4,9 +4,8 @@ import type {
 	IHttpRequestMethods,
 	INodeExecutionData,
 	INodeProperties,
-	JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 import {
 	assinafyApiRequest,
 	DELEGATED_CREDENTIAL_TYPE,
@@ -14,7 +13,7 @@ import {
 	getAccountId,
 	getCredentialsType,
 } from '../shared/transport';
-import { limitField, returnAllField } from '../shared/descriptions';
+import { limitField, returnAllField, sortField } from '../shared/descriptions';
 import { DEFAULT_WEBHOOK_EVENTS, WEBHOOK_EVENT_OPTIONS } from './webhookEvents';
 import {
 	asArray,
@@ -22,6 +21,7 @@ import {
 	cleanQs,
 	extractRequiredId,
 	showOnly as showOnlyFor,
+	validateBoolean,
 	wrap,
 } from '../shared/utils';
 
@@ -312,6 +312,11 @@ export const webhookDescription: INodeProperties[] = [
 				default: 0,
 			},
 			{
+				...sortField,
+				description:
+					'Sort by created_at or delivered. Prefix with - for descending. The default is -created_at.',
+			},
+			{
 				displayName: 'To (Unix Timestamp)',
 				name: 'to',
 				type: 'number',
@@ -479,18 +484,6 @@ function validateEvents(ctx: IExecuteFunctions, events: unknown, itemIndex: numb
 	return events as string[];
 }
 
-function validateBoolean(
-	ctx: IExecuteFunctions,
-	value: unknown,
-	label: string,
-	itemIndex: number,
-): boolean {
-	if (typeof value !== 'boolean') {
-		throw new NodeOperationError(ctx.getNode(), `${label} must be a boolean`, { itemIndex });
-	}
-	return value;
-}
-
 function createEndpointBody(ctx: IExecuteFunctions, itemIndex: number): IDataObject {
 	const extra = ctx.getNodeParameter('additionalFields', itemIndex, {}) as IDataObject;
 	const body = readDeliveryFields(ctx, itemIndex);
@@ -557,17 +550,11 @@ async function endpointRequest(
 
 async function getWebhook(this: IExecuteFunctions): Promise<IDataObject | null> {
 	const accountId = await getAccountId(this);
-	try {
-		const subscription = await assinafyApiRequest<IDataObject>(this, {
-			method: 'GET',
-			path: `/accounts/${accountId}/webhooks/subscriptions`,
-		});
-		return isEmptySubscription(subscription) ? null : subscription;
-	} catch (error) {
-		const code = (error as { httpCode?: string | number }).httpCode;
-		if (code === 404 || code === '404') return null;
-		throw new NodeApiError(this.getNode(), error as JsonObject);
-	}
+	const subscription = await assinafyApiRequest<IDataObject>(this, {
+		method: 'GET',
+		path: `/accounts/${accountId}/webhooks/subscriptions`,
+	});
+	return isEmptySubscription(subscription) ? null : subscription;
 }
 
 /**

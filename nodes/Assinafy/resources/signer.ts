@@ -14,6 +14,7 @@ import {
 	getAccountId,
 } from '../shared/transport';
 import {
+	idempotencyKeyField,
 	limitField,
 	returnAllField,
 	searchField,
@@ -26,6 +27,7 @@ import {
 	assertEmail,
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	parseBinaryResponse,
 	requireAccessCode,
 	normalizeGovernmentId,
@@ -205,13 +207,12 @@ export const signerDescription: INodeProperties[] = [
 		displayOptions: { show: showOnly(['update']) },
 		options: [
 			{
-				displayName: 'Government ID',
-				name: 'government_id',
-				type: 'string',
-				default: '',
-				placeholder: '390.533.447-05',
+				displayName: 'Cancel Previous Links',
+				name: 'cancel_previous_links',
+				type: 'boolean',
+				default: false,
 				description:
-					'Brazilian CPF or CNPJ. Formatting is removed; alphanumeric CNPJ letters are preserved and uppercased.',
+					'Whether links already sent through a replaced email or WhatsApp number that open without a typed code stop working. Use Resend Notification to deliver the new ones.',
 			},
 			{
 				displayName: 'Email',
@@ -221,6 +222,15 @@ export const signerDescription: INodeProperties[] = [
 				default: '',
 			},
 			{ displayName: 'Full Name', name: 'full_name', type: 'string', default: '' },
+			{
+				displayName: 'Government ID',
+				name: 'government_id',
+				type: 'string',
+				default: '',
+				placeholder: '390.533.447-05',
+				description:
+					'Brazilian CPF or CNPJ. Formatting is removed; alphanumeric CNPJ letters are preserved and uppercased.',
+			},
 			{
 				displayName: 'WhatsApp Phone Number',
 				name: 'whatsapp_phone_number',
@@ -383,6 +393,7 @@ export const signerDescription: INodeProperties[] = [
 		default: 'data',
 		displayOptions: { show: showOnly(['downloadSignature']) },
 	},
+	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['create']) } },
 ];
 
 export async function executeSigner(
@@ -494,6 +505,7 @@ async function createSigner(
 		return await assinafyApiRequest<IDataObject>(this, {
 			method: 'POST',
 			path: `/accounts/${accountId}/signers`,
+			headers: idempotencyHeaders(this, itemIndex),
 			body,
 		});
 	} catch (error) {

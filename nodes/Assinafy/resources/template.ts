@@ -51,6 +51,17 @@ export const templateDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showOnly(['list']) },
 		options: [
+			{
+				displayName: 'Expand',
+				name: 'expand',
+				type: 'options',
+				default: '',
+				description: 'Extra details to include in each template',
+				options: [
+					{ name: 'Default Document Tags', value: 'default_document_tags' },
+					{ name: 'None', value: '' },
+				],
+			},
 			{ ...searchField },
 			{
 				displayName: 'Status',

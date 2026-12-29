@@ -110,6 +110,26 @@ describe('Assinafy top-level dispatch', () => {
 		]);
 	});
 
+	it('adds the API status, code and wait to a continued failure', async () => {
+		jest.spyOn(document, 'executeDocument').mockRejectedValue(
+			Object.assign(new Error('refused'), {
+				response: {
+					status: 429,
+					headers: { 'retry-after': '4000' },
+					data: { code: 'FreePlanEmailLimit' },
+				},
+			}),
+		);
+		const context = executeCtx({ resource: 'document', continueOnFail: true });
+		const [[item]] = await new Assinafy().execute.call(context);
+		expect(item.json).toEqual({
+			error: 'refused',
+			httpCode: 429,
+			code: 'FreePlanEmailLimit',
+			retryAfter: '4000',
+		});
+	});
+
 	it('fails fast when Continue On Fail is disabled', async () => {
 		const executor = jest
 			.spyOn(document, 'executeDocument')

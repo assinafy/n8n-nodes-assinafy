@@ -102,7 +102,7 @@ export const envelopeDescription: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		description:
-			'Create and Estimate Cost take name, signers and documents. Optional fields include allow_handoff, message, reminder (daily, weekly or null), require_signature_image and max_total_credits. Add Document takes ID, signer_ids and optional method, entries, expires_at, copy_receiver_ids and max_total_credits. Update accepts name, message (null clears) and document_ids in full order.',
+			'Create and Estimate Cost take name, signers and documents. Optional fields include allow_handoff, message, reminder (daily, weekly or null), require_signature_image, hide_signers, hide_signer_count and max_total_credits. Add Document takes ID, signer_ids and optional method, entries, expires_at, copy_receiver_ids and max_total_credits. Update accepts name, message (null clears) and document_ids in full order.',
 		displayOptions: { show: showOnly(['create', 'estimateCost', 'addDocument', 'update']) },
 	},
 	{ ...returnAllField, displayOptions: { show: showOnly(['list', 'getActivities']) } },
@@ -138,6 +138,8 @@ export const envelopeDescription: INodeProperties[] = [
 		type: 'options',
 		default: '-id',
 		options: [
+			{ name: 'Event (A-Z)', value: 'event' },
+			{ name: 'Event (Z-A)', value: '-event' },
 			{ name: 'Newest First', value: '-id' },
 			{ name: 'Oldest First', value: 'id' },
 		],

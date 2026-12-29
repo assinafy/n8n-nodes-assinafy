@@ -70,6 +70,10 @@ Para limpeza, ative **Unassigned Only** em **Document → Delete**. A operação
 
 Criar um agendamento exige plano pago ou contrato ativo. Envios agendados recebem o corpo completo do assignment/envelope e `send_at`; salve o ID, consulte **Scheduled Send → List** e acompanhe o assignment/envelope criado até a certificação. Não reservam créditos; mantenha um teto `max_total_credits` para o envio. O limite de e-mails do plano gratuito pode manter um envio vencido como pendente com `next_attempt_at` por até sete dias; **Send Now** pode retornar `FreePlanEmailLimit` com `Retry-After`. Use **Document → Cancel** para um documento independente aguardando assinaturas; cancele um envelope aberto por **Envelope → Cancel**.
 
+### Privacidade dos signatários
+
+Em planos pagos, ative **Signer Privacy → Hide Signers** para ocultar os signatários uns dos outros e acrescente **Hide Signer Count** para ocultar também a quantidade. Use os mesmos valores na estimativa e na criação; depois eles não mudam. Em envelopes e envios agendados, inclua `hide_signers` e `hide_signer_count` no corpo JSON. A opção não está disponível com signatários por certificado digital. Ao trocar o e-mail ou o WhatsApp de um signatário, **Signer → Update → Cancel Previous Links** desativa os links já enviados que abrem sem digitar um código; depois use **Resend Notification**.
+
 ### Aprovação e troca de signatário
 
 Em planos elegíveis, configure **Assignment → Approval and Handoff** com os mesmos valores em **Estimate Cost** e **Create**. Em **Approvers (JSON)**, informe contatos distintos, por exemplo `[{"id":"<contact-id>","verification_method":"Email"}]`. Mantenha pelo menos um signatário.
@@ -79,6 +83,8 @@ Em planos elegíveis, configure **Assignment → Approval and Handoff** com os m
 - Para substituir um signatário como remetente, use uma chave de API e execute **Preview Replacement** antes de **Replace Signer**. Confira o custo e preserve a ordem dos IDs. Em caso de conflito (409), consulte a prévia novamente.
 
 O **Assinafy Trigger** pode receber `document_approved`, `approval_rejected`, `signer_handoff` e `signer_replaced`. Para baixar o PDF original pendente, use **Signer Document → Download** com o código do signatário. Após a certificação, use **Download Certified Copy** com o token do link.
+
+Defina uma **Idempotency Key** nos uploads e em cada operação Create que a oferece. Após um timeout, repita a mesma chave para receber o resultado original.
 
 ## Retenção de documentos e avisos por e-mail
 

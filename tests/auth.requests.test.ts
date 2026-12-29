@@ -148,24 +148,40 @@ describe('auth request construction (all unauthenticated / Bearer)', () => {
 		['linkSocialLogin', { provider: 'google', socialToken: ' ' }],
 		['changePassword', { authEmail: 'user@example.com', currentPassword: ' ', newPassword: 'new' }],
 		['changePassword', { authEmail: 'user@example.com', currentPassword: 'old', newPassword: ' ' }],
-		['resetPassword', { authEmail: 'user@example.com', newPassword: ' ' }],
+		['resetPassword', { authEmail: 'user@example.com', resetToken: 'token', newPassword: ' ' }],
 	] as const)('rejects blank required credentials for %s', async (operation, params) => {
 		const { ctx, requests } = makeCtx(params);
 		await expect(executeAuth.call(ctx as any, 0, operation)).rejects.toThrow('required');
 		expect(requests).toHaveLength(0);
 	});
 
-	it('omits a blank optional reset token', async () => {
+	it('requires a reset token', async () => {
 		const { ctx, requests } = makeCtx({
 			authEmail: 'user@example.com',
 			resetToken: '   ',
-			newPassword: 'new',
+			newPassword: 'new-password',
 		});
-		await executeAuth.call(ctx as any, 0, 'resetPassword');
-		expect(lastPublic(requests).body).toEqual({
-			email: 'user@example.com',
-			new_password: 'new',
-		});
+		await expect(executeAuth.call(ctx as any, 0, 'resetPassword')).rejects.toThrow(
+			'Reset Token is required',
+		);
+		expect(requests).toHaveLength(0);
+	});
+
+	it('rejects user administration with the OAuth credential unless a token is given', async () => {
+		const params = {
+			authentication: 'oAuth2',
+			authEmail: 'user@example.com',
+			currentPassword: 'old-password',
+			newPassword: 'new-password',
+		};
+		const blank = makeCtx(params);
+		await expect(executeAuth.call(blank.ctx as any, 0, 'changePassword')).rejects.toThrow(
+			'not available to OAuth applications',
+		);
+		expect(blank.requests).toHaveLength(0);
+		const token = makeCtx({ ...params, accessToken: 'jwt' });
+		await executeAuth.call(token.ctx as any, 0, 'changePassword');
+		expect(lastPublic(token.requests).headers.Authorization).toBe('Bearer jwt');
 	});
 });
 

@@ -185,6 +185,7 @@ async function sendRequest(
 				options.retry !== false &&
 				getHttpCode(error) === 429 &&
 				httpResponse(error) !== undefined &&
+				apiErrorDetails(error).code !== 'FreePlanEmailLimitExceeded' &&
 				attempt < MAX_RETRIES
 			) {
 				const delay = retryDelayMs(error, attempt);
@@ -282,7 +283,8 @@ export async function assinafyApiRequestAllItems<T = IDataObject>(
 		const responsePageSize = readPaginationHeader(response.headers, 'x-pagination-per-page');
 		const effectivePageSize =
 			responsePageSize && responsePageSize <= perPage ? responsePageSize : perPage;
-		lastPage = pageCount ?? (chunk.length >= effectivePageSize ? page + 1 : page);
+		// A zero count on a page that has records is wrong, so it counts as absent.
+		lastPage = pageCount || (chunk.length >= effectivePageSize ? page + 1 : page);
 		page += 1;
 		if (chunk.length === 0) break;
 	} while (page <= lastPage && lastPage > 0);
@@ -380,7 +382,10 @@ export async function searchResource(
 	const responsePageSize = readPaginationHeader(response.headers, 'x-pagination-per-page');
 	const effectivePageSize =
 		responsePageSize && responsePageSize <= perPage ? responsePageSize : perPage;
-	if (pageCount !== undefined ? page < pageCount : items.length >= effectivePageSize) {
+	if (
+		page < MAX_PAGINATION_PAGES &&
+		(pageCount ? page < pageCount : items.length >= effectivePageSize)
+	) {
 		result.paginationToken = String(page + 1);
 	}
 	return result;
@@ -449,10 +454,23 @@ function getHttpCode(error: unknown): number | undefined {
 }
 
 /** The HTTP response of a failed request, whether n8n rethrew or wrapped the HTTP error. */
-function httpResponse(error: unknown): { headers?: IDataObject } | undefined {
-	type WithResponse = { response?: { headers?: IDataObject } };
+function httpResponse(error: unknown): { headers?: IDataObject; data?: unknown } | undefined {
+	type WithResponse = { response?: { headers?: IDataObject; data?: unknown } };
 	const failure = error as (WithResponse & { cause?: WithResponse }) | undefined;
 	return failure?.response ?? failure?.cause?.response;
+}
+
+/** The fields of a failed API call that a workflow can branch on, without the full error. */
+export function apiErrorDetails(error: unknown): IDataObject {
+	const response = httpResponse(error);
+	const code = (response?.data as IDataObject | undefined)?.code;
+	const httpCode = getHttpCode(error);
+	const retryAfter = readHeader(response?.headers, 'retry-after');
+	return {
+		...(httpCode !== undefined ? { httpCode } : {}),
+		...(typeof code === 'string' ? { code } : {}),
+		...(retryAfter ? { retryAfter } : {}),
+	};
 }
 
 /** Honor a `Retry-After` header (seconds or HTTP-date) when present. */

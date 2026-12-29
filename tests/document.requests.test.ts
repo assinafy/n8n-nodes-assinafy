@@ -456,7 +456,7 @@ describe('document request construction', () => {
 		expect(lastAuth(requests).body.signers[0].step).toBe(-1);
 	});
 
-	it('omits signer IDs and signing steps from a template cost estimate', async () => {
+	it('omits contact details but keeps the step and embedded flag in a template cost estimate', async () => {
 		const { ctx, requests } = makeCtx({
 			templateId: 'tpl_1',
 			templateSigners: {
@@ -470,6 +470,7 @@ describe('document request construction', () => {
 						verification_method: 'Email',
 						notification_methods: ['Email'],
 						step: 4,
+						embedded: false,
 					},
 				],
 			},
@@ -480,6 +481,8 @@ describe('document request construction', () => {
 				role_id: 'role_1',
 				verification_method: 'Email',
 				notification_methods: ['Email'],
+				embedded: false,
+				step: 4,
 			},
 		]);
 	});

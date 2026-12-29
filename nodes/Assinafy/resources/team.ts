@@ -5,7 +5,11 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { documentResourceLocator, templateResourceLocator } from '../shared/descriptions';
+import {
+	documentResourceLocator,
+	idempotencyKeyField,
+	templateResourceLocator,
+} from '../shared/descriptions';
 import {
 	assinafyApiRequest,
 	DELEGATED_CREDENTIAL_TYPE,
@@ -15,6 +19,7 @@ import {
 import {
 	asArray,
 	extractRequiredId,
+	idempotencyHeaders,
 	parseJsonObject,
 	showOnly as showOnlyFor,
 	wrap,
@@ -140,6 +145,7 @@ export const teamDescription: INodeProperties[] = [
 			show: { ...showOnly([...moves, 'delete']), destination: ['team'] },
 		},
 	},
+	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['create']) } },
 ];
 
 export async function executeTeam(
@@ -174,7 +180,12 @@ export async function executeTeam(
 		}
 		case 'create':
 			return wrap(
-				await assinafyApiRequest(this, { method: 'POST', path: teams, body: settings() }),
+				await assinafyApiRequest(this, {
+					method: 'POST',
+					path: teams,
+					headers: idempotencyHeaders(this, itemIndex),
+					body: settings(),
+				}),
 			);
 		case 'update':
 			return wrap(

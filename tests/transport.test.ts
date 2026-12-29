@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NodeApiError } from 'n8n-workflow';
 import {
+	apiErrorDetails,
 	assinafyApiRequest,
 	assinafyApiRequestAllItems,
 	CREDENTIALS_TYPE,
 	executeListOperation,
 	getAccountId,
 	getBaseUrl,
+	searchResource,
 	unwrapEnvelope,
 } from '../nodes/Assinafy/shared/transport';
 import { DEFAULT_BASE_URL } from '../nodes/Assinafy/shared/baseUrl';
@@ -249,6 +251,47 @@ describe('shared/transport', () => {
 				assinafyApiRequest(requestContext(request) as any, { method: 'GET', path: '/documents' }),
 			).rejects.toBe(refreshRateLimited);
 			expect(request).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not retry an invitation list above the whole daily limit', async () => {
+			const refused = wrapped({
+				response: { status: 429, headers: {}, data: { code: 'FreePlanEmailLimitExceeded' } },
+			});
+			const request = jest.fn().mockRejectedValue(refused);
+			const error = await assinafyApiRequest(requestContext(request) as any, {
+				method: 'POST',
+				path: '/documents/doc_1/assignments',
+			}).catch((caught) => caught);
+			expect(request).toHaveBeenCalledTimes(1);
+			expect(apiErrorDetails(error)).toEqual({
+				httpCode: 429,
+				code: 'FreePlanEmailLimitExceeded',
+			});
+		});
+
+		it('reads on when a page with records declares zero pages', async () => {
+			const { ctx, httpRequestWithAuthentication } = makeCtx({ returnAll: true });
+			const page = (length: number, start: number) => ({
+				body: { status: 200, data: Array.from({ length }, (_, id) => ({ id: id + start })) },
+				headers: { 'x-pagination-page-count': '0' },
+			});
+			httpRequestWithAuthentication
+				.mockResolvedValueOnce(page(50, 0))
+				.mockResolvedValueOnce(page(1, 50));
+			await expect(
+				executeListOperation(ctx as any, 0, { path: '/documents' }),
+			).resolves.toHaveLength(51);
+		});
+
+		it('offers no picker page beyond the safety limit', async () => {
+			const { ctx } = makeCtx({}, { response: Array.from({ length: 50 }, (_, id) => ({ id })) });
+			const result = await searchResource(
+				ctx as any,
+				{ path: '/documents', paginationToken: '10000' },
+				({ id }) => ({ name: String(id), value: String(id) }),
+			);
+			expect(result.results).toHaveLength(50);
+			expect(result.paginationToken).toBeUndefined();
 		});
 
 		it('replays a wrapped API 429 after its Retry-After delay', async () => {

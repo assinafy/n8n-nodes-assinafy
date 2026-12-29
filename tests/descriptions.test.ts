@@ -10,7 +10,8 @@ import { fieldDescription } from '../nodes/Assinafy/resources/field';
 import { signerDocumentDescription } from '../nodes/Assinafy/resources/signerDocument';
 import { authDescription } from '../nodes/Assinafy/resources/auth';
 import { tagDescription } from '../nodes/Assinafy/resources/tag';
-import { NodeHelpers, type INodeProperties } from 'n8n-workflow';
+import { NodeHelpers, type INodeProperties, type INodePropertyModeValidation } from 'n8n-workflow';
+import { documentResourceLocator } from '../nodes/Assinafy/shared/descriptions';
 import { Assinafy } from '../nodes/Assinafy/Assinafy.node';
 import { AssinafyTrigger } from '../nodes/AssinafyTrigger/AssinafyTrigger.node';
 import actionMetadata from '../nodes/Assinafy/Assinafy.node.json';
@@ -420,4 +421,16 @@ it.each([
 	expect(resolve()?.destination).toBe(expected);
 	expect(resolve('team')?.destinationTeamId).toBe('target');
 	expect(resolve('workspace')).not.toHaveProperty('destinationTeamId');
+});
+
+it('accepts a full document URL in the document picker', () => {
+	const byUrl = documentResourceLocator.modes?.find(({ name }) => name === 'url');
+	const { regex } = (byUrl?.validation?.[0] as INodePropertyModeValidation).properties as {
+		regex: string;
+	};
+	// n8n anchors the pattern on both sides.
+	const accepts = (value: string) => new RegExp(`^${regex}$`).test(value);
+	expect(accepts('https://app.assinafy.com.br/documents/1a2b3c4d?tab=signers')).toBe(true);
+	expect(accepts('documents/1a2b3c4d')).toBe(true);
+	expect(accepts('https://app.assinafy.com.br/templates/1a2b3c4d')).toBe(false);
 });

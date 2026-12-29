@@ -62,7 +62,8 @@ export const documentResourceLocator: INodeProperties = {
 				{
 					type: 'regex',
 					properties: {
-						regex: 'documents/([a-zA-Z0-9\\-]+)',
+						// n8n anchors validation patterns, so the whole URL has to match.
+						regex: '.*documents/[a-zA-Z0-9\\-]+.*',
 						errorMessage: 'Not a valid Assinafy document URL',
 					},
 				},
@@ -305,11 +306,39 @@ export const requireSignatureImageField: INodeProperties = {
 		'Whether each signer needs a saved signature image before signing. Digital Certificate signers are exempt. Collect assignments always need one.',
 };
 
+export const signerPrivacyField: INodeProperties = {
+	displayName: 'Signer Privacy',
+	name: 'signerPrivacy',
+	type: 'collection',
+	placeholder: 'Add Option',
+	default: {},
+	description:
+		'Paid plans only. Use the same values for the estimate and the creation; they cannot change afterwards.',
+	options: [
+		{
+			displayName: 'Hide Signer Count',
+			name: 'hide_signer_count',
+			type: 'boolean',
+			default: false,
+			description:
+				'Whether signers are also not told how many they are. Requires Hide Signers to be enabled.',
+		},
+		{
+			displayName: 'Hide Signers',
+			name: 'hide_signers',
+			type: 'boolean',
+			default: false,
+			description:
+				'Whether signers are hidden from each other in messages, on the signing page and in their certified copies. Not available with Digital Certificate signers.',
+		},
+	],
+};
+
 export const idempotencyKeyField: INodeProperties = {
 	displayName: 'Idempotency Key',
 	name: 'idempotencyKey',
 	type: 'string',
 	default: '',
 	description:
-		'Optional unique key for this intended creation. Reuse it to reconcile a lost response; a different body with the same key does not create another resource.',
+		'Optional unique key for this intended creation. Reuse it to reconcile a lost response; a different body with the same key does not create another resource. An OAuth credential needs the matching read scope.',
 };

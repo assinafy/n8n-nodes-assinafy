@@ -6,11 +6,16 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { assinafyApiRequest, getAccountId } from '../shared/transport';
-import { authenticateWithField, signerAccessCodeField } from '../shared/descriptions';
+import {
+	authenticateWithField,
+	idempotencyKeyField,
+	signerAccessCodeField,
+} from '../shared/descriptions';
 import {
 	asArray,
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	parseJsonParam,
 	resolveSignerRouteAuth,
 	showOnly as showOnlyFor,
@@ -213,6 +218,7 @@ export const fieldDescription: INodeProperties[] = [
 			'Request body: [{ "field_id": "...", "value": "..." }, ...]. Response: one { field_id, type, success, error_message } per entry, returned as { results: [...] }.',
 		displayOptions: { show: showOnly(['validateMultiple']) },
 	},
+	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['create']) } },
 ];
 
 export async function executeField(
@@ -256,6 +262,7 @@ async function createField(this: IExecuteFunctions, itemIndex: number): Promise<
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/accounts/${accountId}/fields`,
+		headers: idempotencyHeaders(this, itemIndex),
 		body,
 	});
 }

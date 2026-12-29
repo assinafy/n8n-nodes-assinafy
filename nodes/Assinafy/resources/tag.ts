@@ -7,14 +7,17 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 import { assinafyApiRequest, executeListOperation, getAccountId } from '../shared/transport';
 import {
+	idempotencyKeyField,
 	limitField,
 	returnAllField,
 	searchField,
+	sortField,
 	tagResourceLocator,
 } from '../shared/descriptions';
 import {
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	normalizeHexColor,
 	parseStringList,
 	showOnly as showOnlyFor,
@@ -87,6 +90,11 @@ export const tagDescription: INodeProperties[] = [
 				],
 			},
 			{ ...searchField },
+			{
+				...sortField,
+				description:
+					'Sort by name (default), created_at or updated_at. Prefix with - for descending.',
+			},
 		],
 	},
 
@@ -134,6 +142,7 @@ export const tagDescription: INodeProperties[] = [
 		description: 'Whether to detach the tag from all documents and templates before deleting it',
 		displayOptions: { show: showOnly(['delete']) },
 	},
+	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['create']) } },
 ];
 
 export async function executeTag(
@@ -171,6 +180,7 @@ async function createTag(this: IExecuteFunctions, itemIndex: number): Promise<ID
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/accounts/${accountId}/tags`,
+		headers: idempotencyHeaders(this, itemIndex),
 		body,
 	});
 }

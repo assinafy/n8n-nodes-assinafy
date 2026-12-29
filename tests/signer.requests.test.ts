@@ -177,6 +177,13 @@ describe('signer request construction', () => {
 		});
 	});
 
+	it.each([true, false])('sends cancel_previous_links %s with a new email', async (cancel) => {
+		const updateFields = { email: 'new@example.com', cancel_previous_links: cancel };
+		const { ctx, requests } = makeCtx({ signerId: 'sig_1', updateFields });
+		await executeSigner.call(ctx, 0, 'update');
+		expect(lastAuth(requests).body).toEqual(updateFields);
+	});
+
 	it.each(['', null])('rejects clearing the required full name (%s)', async (full_name) => {
 		const { ctx, requests } = makeCtx({ signerId: 'sig_1', updateFields: { full_name } });
 		await expect(executeSigner.call(ctx, 0, 'update')).rejects.toThrow('Full Name cannot be blank');

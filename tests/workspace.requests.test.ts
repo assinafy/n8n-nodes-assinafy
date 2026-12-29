@@ -301,3 +301,35 @@ it.each([
 	await expect(executeWorkspace.call(ctx, 0, operation)).rejects.toThrow('not available to OAuth');
 	expect(requests).toHaveLength(0);
 });
+
+it.each(['false', '0', 'true', 1])('refuses a non-boolean Force value (%p)', async (force) => {
+	const { ctx, requests } = makeCtx({ workspaceId: 'ws_1', force });
+	await expect(executeWorkspace.call(ctx as any, 0, 'delete')).rejects.toThrow(
+		'Force must be a boolean',
+	);
+	expect(requests).toHaveLength(0);
+});
+
+it('clears a workspace color with an explicit null', async () => {
+	const { ctx, requests } = makeCtx({ workspaceId: 'ws_1', updateFields: { primary_color: null } });
+	await executeWorkspace.call(ctx as any, 0, 'update');
+	expect(lastAuth(requests).body).toEqual({ primary_color: null });
+});
+
+it('uploads and names a WebP logo', async () => {
+	const webp = Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1');
+	const upload = makeCtx(
+		{ workspaceId: 'ws_1' },
+		{ binaryBuffer: webp, binaryMeta: { mimeType: 'image/webp' } },
+	);
+	await executeWorkspace.call(upload.ctx as any, 0, 'uploadLogo');
+	const file = lastAuth(upload.requests).body.get('file') as { name: string; type: string };
+	expect([file.name, file.type]).toEqual(['logo.webp', 'image/webp']);
+
+	const download = makeCtx(
+		{ workspaceId: 'ws_1' },
+		{ response: webp, headers: { 'content-type': 'image/webp' } },
+	);
+	const result = (await executeWorkspace.call(download.ctx as any, 0, 'downloadLogo')) as any;
+	expect(result.json.fileName).toBe('ws_1-logo.webp');
+});

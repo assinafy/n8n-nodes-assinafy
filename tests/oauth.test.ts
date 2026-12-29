@@ -197,6 +197,11 @@ describe('OAuth connection and protocol', () => {
 			url: 'https://api.assinafy.com.br/v1/oauth/userinfo',
 			headers: { Authorization: 'Bearer example-access' },
 		});
+		const apiKey = makeCtx({});
+		await expect(executeOAuth.call(apiKey.ctx, 0, 'getUserInfo')).rejects.toThrow(
+			'requires OAuth2 authentication',
+		);
+		expect(apiKey.requests).toHaveLength(0);
 		const connected = makeCtx({ authentication: 'oAuth2' });
 		await executeOAuth.call(connected.ctx, 0, 'getUserInfo');
 		expect(connected.httpRequestWithAuthentication).toHaveBeenCalledWith(

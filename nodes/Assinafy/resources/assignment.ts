@@ -18,6 +18,7 @@ import {
 	idempotencyKeyField,
 	requireSignatureImageField,
 	signAsField,
+	signerPrivacyField,
 	notificationMethodsField,
 	signingStepField,
 	scrolledToEndField,
@@ -40,6 +41,7 @@ import {
 	requireAccessCode,
 	requireDeclineReason,
 	signatureQuery,
+	signerPrivacyBody,
 	showOnly as showOnlyFor,
 	validateDigitalCertificateMethod,
 	validateDigitalCertificateSteps,
@@ -210,7 +212,7 @@ export const assignmentDescription: INodeProperties[] = [
 		typeOptions: { multipleValues: true },
 		default: {},
 		description:
-			'Required for virtual assignments. Collect can infer signers from field placements.',
+			'Required for virtual assignments and every estimate. Creating a collect assignment can infer signers from field placements.',
 		displayOptions: { show: showOnly(['create', 'estimateCost']) },
 		options: [
 			{
@@ -260,6 +262,7 @@ export const assignmentDescription: INodeProperties[] = [
 			},
 		],
 	},
+	{ ...signerPrivacyField, displayOptions: { show: showOnly(['create', 'estimateCost']) } },
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
@@ -294,7 +297,8 @@ export const assignmentDescription: INodeProperties[] = [
 				name: 'expires_at',
 				type: 'dateTime',
 				default: '',
-				description: 'ISO8601 date at which the assignment expires',
+				description:
+					'ISO 8601 date at which the assignment expires. A time without an offset is read as UTC.',
 			},
 			maxTotalCreditsField,
 			{
@@ -323,7 +327,7 @@ export const assignmentDescription: INodeProperties[] = [
 		default: '[]',
 		required: true,
 		description:
-			'For collect assignments, provide an array like [{ "page_id": "...", "fields": [{ "signer_id": "...", "field_id": "...", "display_settings": { ... } }] }].',
+			'For collect assignments, provide an array like [{ "page_id": "...", "fields": [{ "signer_id": "...", "field_id": "...", "display_settings": { ... } }] }]. A field also accepts field_name (a name for this document only), field_required and sign_as.',
 		displayOptions: {
 			show: {
 				...showOnly(['create', 'estimateCost']),
@@ -350,7 +354,7 @@ export const assignmentDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		description:
-			'New ISO 8601 expiration date, at least one hour in the future. Sends { "expires_at": "2026-12-31T23:59:59Z" }. Response: the updated assignment.',
+			'New ISO 8601 expiration date, at least one hour in the future. A time without an offset is read as UTC. Sends { "expires_at": "2026-12-31T23:59:59Z" }. Response: the updated assignment.',
 		displayOptions: { show: { ...showOnly(['resetExpiration']), clearExpiration: [false] } },
 	},
 
@@ -752,7 +756,7 @@ function buildAssignmentBody(
 		signer?: SignerEntry[];
 	};
 	const signerEntries = signersParam.signer ?? [];
-	if (signerEntries.length === 0 && method === 'virtual') {
+	if (signerEntries.length === 0 && (method === 'virtual' || options.forEstimate)) {
 		throw new NodeOperationError(this.getNode(), 'At least one signer is required', {
 			itemIndex,
 		});
@@ -808,7 +812,7 @@ function buildAssignmentBody(
 		signers.push(ref);
 	}
 
-	const body: IDataObject = { method };
+	const body: IDataObject = { method, ...signerPrivacyBody(this, itemIndex) };
 	if (signers.length > 0) body.signers = signers;
 	const workflow = this.getNodeParameter('workflowOptions', itemIndex, {}) as IDataObject;
 	if (workflow.allow_handoff !== undefined) body.allow_handoff = workflow.allow_handoff;
@@ -853,14 +857,15 @@ function buildAssignmentBody(
 	if (method === 'collect') {
 		const entriesParam = this.getNodeParameter('entries', itemIndex, '[]') as unknown;
 		const collectEntries = parseJsonParam(this, entriesParam, 'Entries', itemIndex);
-		if (!Array.isArray(collectEntries) || collectEntries.length === 0) {
+		const empty = Array.isArray(collectEntries) && collectEntries.length === 0;
+		if (!Array.isArray(collectEntries) || (empty && !options.forEstimate)) {
 			throw new NodeOperationError(
 				this.getNode(),
 				'Collect assignments require a non-empty Entries JSON array',
 				{ itemIndex },
 			);
 		}
-		body.entries = collectEntries as IDataObject[];
+		if (!empty) body.entries = collectEntries as IDataObject[];
 	}
 
 	return body;

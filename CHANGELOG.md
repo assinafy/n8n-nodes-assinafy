@@ -5,6 +5,25 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-29
+
+- Hide signers from each other, and how many they are, when estimating or creating an assignment or a document from a template.
+- Cancel links already sent when replacing a signer's email or WhatsApp number.
+- Include default document tags when listing templates.
+- Send an idempotency key when uploading a document or creating a signer, tag, field, team or workspace.
+- Include signing order and embedded signing in template cost estimates.
+- Require a signer row when estimating a `collect` assignment, and accept an estimate without field placements.
+- Sort tags and webhook dispatches, and sort document and envelope activities by event.
+- Return `httpCode`, `code` and `retryAfter` with the error message when a node continues on error.
+- Accept full document URLs in the document picker.
+- Refuse a Force value that is not a boolean when deleting a workspace.
+- Upload and download WebP workspace logos, and clear a workspace color with `null`.
+- Require the token in Reset Password.
+- Report an unknown workspace in Get Subscription instead of `subscribed: false`.
+- Stop retrying a send that exceeds the whole daily email limit.
+- Refuse OAuth2 credentials for user administration, and API keys for Get User Info, before any request.
+- Document per-document field names and required flags for `collect` entries, and refresh the API schemas.
+
 ## [1.18.0] - 2026-12-24
 
 - Send an idempotency key when creating an assignment, so that a retry returns the original assignment without another charge.
@@ -331,7 +350,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - Updated GitHub Actions to the current major releases pinned by full commit SHA, and moved
   CI/release execution to Node.js 24 LTS with least-privilege permissions.
-- Added coverage-gated GitHub and GitLab pipelines, production dependency vulnerability checks, package
+- Added coverage-gated pipelines, production dependency vulnerability checks, package
   content/runtime-entry checks, npmjs provenance publishing, and a GitHub Packages mirror.
 
 ## [1.4.0] — 2026-07-20

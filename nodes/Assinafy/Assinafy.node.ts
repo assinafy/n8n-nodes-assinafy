@@ -30,6 +30,7 @@ import { getDocuments } from './listSearch/getDocuments';
 import { getSigners } from './listSearch/getSigners';
 import { getTemplates } from './listSearch/getTemplates';
 import { getTags } from './listSearch/getTags';
+import { apiErrorDetails } from './shared/transport';
 
 export class Assinafy implements INodeType {
 	description: INodeTypeDescription = {
@@ -206,6 +207,7 @@ export class Assinafy implements INodeType {
 					returnData.push({
 						json: {
 							error: (error as Error).message,
+							...apiErrorDetails(error),
 						},
 						pairedItem: { item: i },
 					});

@@ -1,6 +1,10 @@
 import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { assinafyApiRequest } from '../shared/transport';
+import {
+	assinafyApiRequest,
+	DELEGATED_CREDENTIAL_TYPE,
+	getCredentialsType,
+} from '../shared/transport';
 import { showOnly as showOnlyFor, wrap } from '../shared/utils';
 
 const showOnly = showOnlyFor('oauth');
@@ -161,6 +165,13 @@ export async function executeOAuth(
 	}
 	if (operation === 'getUserInfo') {
 		const token = String(this.getNodeParameter('accessToken', itemIndex, '')).trim();
+		if (!token && getCredentialsType(this) !== DELEGATED_CREDENTIAL_TYPE) {
+			throw new NodeOperationError(
+				this.getNode(),
+				'Get User Info requires OAuth2 authentication or an Access Token with the openid scope.',
+				{ itemIndex },
+			);
+		}
 		return wrap(
 			await assinafyApiRequest(this, {
 				method: 'GET',

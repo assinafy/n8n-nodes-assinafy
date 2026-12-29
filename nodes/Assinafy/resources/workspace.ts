@@ -12,16 +12,23 @@ import {
 	getCredentialsType,
 	executeListOperation,
 } from '../shared/transport';
-import { limitField, returnAllField, workspaceIdField } from '../shared/descriptions';
+import {
+	idempotencyKeyField,
+	limitField,
+	returnAllField,
+	workspaceIdField,
+} from '../shared/descriptions';
 import {
 	asArray,
 	assertBinaryFormat,
 	cleanQs,
 	extractRequiredId,
+	idempotencyHeaders,
 	normalizeHexColor,
 	parseBinaryResponse,
 	parseJsonObject,
 	showOnly as showOnlyFor,
+	validateBoolean,
 	wrap,
 } from '../shared/utils';
 
@@ -407,6 +414,7 @@ export const workspaceDescription: INodeProperties[] = [
 		...limitField,
 		displayOptions: { show: { ...showOnly(['list']), returnAll: [false] } },
 	},
+	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['create']) } },
 ];
 
 export async function executeWorkspace(
@@ -564,7 +572,12 @@ async function createWorkspace(this: IExecuteFunctions, itemIndex: number): Prom
 	);
 	if (primaryColor) body.primary_color = primaryColor;
 	if (secondaryColor) body.secondary_color = secondaryColor;
-	return assinafyApiRequest<IDataObject>(this, { method: 'POST', path: '/accounts', body });
+	return assinafyApiRequest<IDataObject>(this, {
+		method: 'POST',
+		path: '/accounts',
+		headers: idempotencyHeaders(this, itemIndex),
+		body,
+	});
 }
 
 async function listWorkspaces(
@@ -587,7 +600,8 @@ async function getWorkspace(this: IExecuteFunctions, itemIndex: number): Promise
 
 async function updateWorkspace(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
 	const id = extractWorkspaceId.call(this, itemIndex);
-	const updates = cleanQs(this.getNodeParameter('updateFields', itemIndex, {}) as IDataObject);
+	const fields = this.getNodeParameter('updateFields', itemIndex, {}) as IDataObject;
+	const updates = cleanQs(fields);
 	if (updates.name !== undefined) {
 		updates.name = String(updates.name).trim();
 		if (!updates.name) {
@@ -610,6 +624,10 @@ async function updateWorkspace(this: IExecuteFunctions, itemIndex: number): Prom
 			'Secondary Color',
 		)!;
 	}
+	// An explicit null restores the default color.
+	for (const color of ['primary_color', 'secondary_color']) {
+		if (fields[color] === null) updates[color] = null;
+	}
 	if (Object.keys(updates).length === 0) {
 		throw new NodeOperationError(this.getNode(), 'At least one update field is required', {
 			itemIndex,
@@ -624,7 +642,12 @@ async function updateWorkspace(this: IExecuteFunctions, itemIndex: number): Prom
 
 async function deleteWorkspace(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
 	const id = extractWorkspaceId.call(this, itemIndex);
-	const force = this.getNodeParameter('force', itemIndex, false) as boolean;
+	const force = validateBoolean(
+		this,
+		this.getNodeParameter('force', itemIndex, false),
+		'Force',
+		itemIndex,
+	);
 	await assinafyApiRequest(this, {
 		method: 'DELETE',
 		path: `/accounts/${id}`,
@@ -695,14 +718,18 @@ async function uploadLogo(this: IExecuteFunctions, itemIndex: number): Promise<I
 		this,
 		buffer,
 		binary.mimeType || 'application/octet-stream',
-		['png', 'jpeg'],
+		['png', 'jpeg', 'webp'],
 		'Workspace logo',
 		itemIndex,
 	);
 
 	const form = new FormData();
 	const view = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-	form.append('file', new Blob([view], { type: mimeType }), binary.fileName || 'logo.png');
+	form.append(
+		'file',
+		new Blob([view], { type: mimeType }),
+		binary.fileName || `logo.${logoExtension(mimeType)}`,
+	);
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/accounts/${id}/logo`,
@@ -729,14 +756,18 @@ async function downloadLogo(
 		'Workspace logo download',
 		itemIndex,
 	);
-	const extension = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
-	const fileName = `${id}-logo.${extension}`;
+	const fileName = `${id}-logo.${logoExtension(mimeType)}`;
 
 	const binary = await this.helpers.prepareBinaryData(buffer, fileName, mimeType);
 	return {
 		json: { workspaceId: id, fileName, mimeType, size: buffer.byteLength },
 		binary: { [outputProperty]: binary },
 	};
+}
+
+function logoExtension(mimeType: string): string {
+	if (mimeType.includes('webp')) return 'webp';
+	return /jpe?g/.test(mimeType) ? 'jpg' : 'png';
 }
 
 async function deleteLogo(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {

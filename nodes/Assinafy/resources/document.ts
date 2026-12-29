@@ -29,6 +29,7 @@ import {
 	searchField,
 	sortField,
 	tagResourceLocator,
+	signerPrivacyField,
 	templateResourceLocator,
 } from '../shared/descriptions';
 import {
@@ -43,6 +44,7 @@ import {
 	parseJsonParam,
 	parseStringList,
 	showOnly as showOnlyFor,
+	signerPrivacyBody,
 	wrap,
 } from '../shared/utils';
 
@@ -451,6 +453,10 @@ export const documentDescription: INodeProperties[] = [
 		],
 	},
 	{
+		...signerPrivacyField,
+		displayOptions: { show: showOnly(['createFromTemplate', 'estimateCostFromTemplate']) },
+	},
+	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
 		type: 'collection',
@@ -478,7 +484,8 @@ export const documentDescription: INodeProperties[] = [
 				name: 'expires_at',
 				type: 'dateTime',
 				default: '',
-				description: 'ISO 8601 expiration date for the assignment',
+				description:
+					'ISO 8601 expiration date for the assignment. A time without an offset is read as UTC.',
 			},
 			{
 				displayName: 'Message',
@@ -517,7 +524,10 @@ export const documentDescription: INodeProperties[] = [
 		displayOptions: { show: showOnly(['detachTag']) },
 	},
 
-	{ ...idempotencyKeyField, displayOptions: { show: showOnly(['createFromTemplate']) } },
+	{
+		...idempotencyKeyField,
+		displayOptions: { show: showOnly(['upload', 'createFromTemplate']) },
+	},
 	{
 		displayName: 'Expand',
 		name: 'expand',
@@ -625,7 +635,8 @@ export const documentDescription: INodeProperties[] = [
 	{
 		...sortField,
 		placeholder: '-id',
-		description: 'Sort activities by -id (default, newest first) or id (oldest first)',
+		description:
+			'Sort activities by id or event. Prefix with - for descending. The default is -id (newest first).',
 		displayOptions: { show: showOnly(['getActivities']) },
 	},
 	// --- downloadPage ---
@@ -831,6 +842,7 @@ async function uploadDocument(
 	const response = await assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/accounts/${accountId}/documents`,
+		headers: idempotencyHeaders(this, itemIndex),
 		body: form,
 	});
 
@@ -1094,11 +1106,9 @@ function buildTemplateSigners(
 		if (Array.isArray(s.notification_methods) && (s.notification_methods as unknown[]).length > 0) {
 			entry.notification_methods = s.notification_methods;
 		}
-		if (!options.forEstimate) {
-			if (s.embedded !== undefined) entry.embedded = s.embedded;
-			const step = Number(s.step ?? 0);
-			if (step !== 0) entry.step = step;
-		}
+		if (s.embedded !== undefined) entry.embedded = s.embedded;
+		const step = Number(s.step ?? 0);
+		if (step !== 0) entry.step = step;
 		return entry;
 	});
 }
@@ -1154,7 +1164,10 @@ async function createFromTemplate(
 	const additional = this.getNodeParameter('additionalFields', itemIndex, {}) as IDataObject;
 	const signersRaw = readTemplateSigners.call(this, itemIndex, true);
 
-	const body: IDataObject = { signers: buildTemplateSigners(signersRaw) };
+	const body: IDataObject = {
+		signers: buildTemplateSigners(signersRaw),
+		...signerPrivacyBody(this, itemIndex),
+	};
 
 	if (additional.max_total_credits !== undefined)
 		body.max_total_credits = additional.max_total_credits;
@@ -1194,7 +1207,10 @@ async function estimateCostFromTemplate(
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
 		path: `/accounts/${accountId}/templates/${templateId}/documents/estimate-cost`,
-		body: { signers: buildTemplateSigners(signersRaw, { forEstimate: true }) },
+		body: {
+			signers: buildTemplateSigners(signersRaw, { forEstimate: true }),
+			...signerPrivacyBody(this, itemIndex),
+		},
 	});
 }
 

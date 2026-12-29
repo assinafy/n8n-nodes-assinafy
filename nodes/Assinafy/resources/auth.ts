@@ -6,7 +6,11 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { assinafyApiRequest } from '../shared/transport';
+import {
+	assinafyApiRequest,
+	DELEGATED_CREDENTIAL_TYPE,
+	getCredentialsType,
+} from '../shared/transport';
 import { assertEmail, showOnly as showOnlyFor, wrap } from '../shared/utils';
 
 const showOnly = showOnlyFor('auth');
@@ -196,6 +200,7 @@ export const authDescription: INodeProperties[] = [
 		type: 'string',
 		typeOptions: { password: true },
 		default: '',
+		required: true,
 		description: 'Token received in the password-reset email',
 		displayOptions: { show: showOnly(['resetPassword']) },
 	},
@@ -370,7 +375,7 @@ async function linkSocialLogin(this: IExecuteFunctions, itemIndex: number): Prom
 		method: 'POST',
 		path: '/auth/link-social-login',
 		body: { provider, token },
-		...optionalBearer(accessToken),
+		...optionalBearer(this, accessToken, itemIndex),
 	});
 }
 
@@ -378,9 +383,21 @@ function bearerHeader(token: string): IDataObject {
 	return { Authorization: `Bearer ${token}` };
 }
 
-function optionalBearer(token: string): { headers?: IDataObject; skipAuth?: boolean } {
+function optionalBearer(
+	ctx: IExecuteFunctions,
+	token: string,
+	itemIndex: number,
+): { headers?: IDataObject; skipAuth?: boolean } {
 	const trimmed = token.trim();
-	return trimmed ? { headers: bearerHeader(trimmed), skipAuth: true } : {};
+	if (trimmed) return { headers: bearerHeader(trimmed), skipAuth: true };
+	if (getCredentialsType(ctx) === DELEGATED_CREDENTIAL_TYPE) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			'User administration is not available to OAuth applications. Use API Key authentication or an Access Token.',
+			{ itemIndex },
+		);
+	}
+	return {};
 }
 
 async function login(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
@@ -428,7 +445,7 @@ async function createApiKey(this: IExecuteFunctions, itemIndex: number): Promise
 		method: 'POST',
 		path: '/users/api-keys',
 		body: { password },
-		...optionalBearer(accessToken),
+		...optionalBearer(this, accessToken, itemIndex),
 	});
 }
 
@@ -437,7 +454,7 @@ async function getApiKey(this: IExecuteFunctions, itemIndex: number): Promise<ID
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'GET',
 		path: '/users/api-keys',
-		...optionalBearer(accessToken),
+		...optionalBearer(this, accessToken, itemIndex),
 	});
 }
 
@@ -446,7 +463,7 @@ async function deleteApiKey(this: IExecuteFunctions, itemIndex: number): Promise
 	await assinafyApiRequest(this, {
 		method: 'DELETE',
 		path: '/users/api-keys',
-		...optionalBearer(accessToken),
+		...optionalBearer(this, accessToken, itemIndex),
 	});
 	return { deleted: true };
 }
@@ -470,7 +487,7 @@ async function changePassword(this: IExecuteFunctions, itemIndex: number): Promi
 		method: 'PUT',
 		path: '/authentication/change-password',
 		body: { email, password, new_password: newPassword },
-		...optionalBearer(accessToken),
+		...optionalBearer(this, accessToken, itemIndex),
 	});
 }
 
@@ -489,19 +506,22 @@ async function requestPasswordReset(
 
 async function resetPassword(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
 	const email = requireEmail(this, itemIndex);
-	const token = (this.getNodeParameter('resetToken', itemIndex, '') as string).trim();
+	const token = requireNonBlank(
+		this,
+		this.getNodeParameter('resetToken', itemIndex, ''),
+		'Reset Token',
+		itemIndex,
+	);
 	const newPassword = requireNonBlank(
 		this,
 		this.getNodeParameter('newPassword', itemIndex),
 		'New Password',
 		itemIndex,
 	);
-	const body: IDataObject = { email, new_password: newPassword };
-	if (token) body.token = token;
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'PUT',
 		path: '/authentication/reset-password',
-		body,
+		body: { email, token, new_password: newPassword },
 		skipAuth: true,
 	});
 }
@@ -519,7 +539,7 @@ async function userRequest(
 		method,
 		path,
 		...(body ? { body } : {}),
-		...optionalBearer(accessToken),
+		...optionalBearer(ctx, accessToken, itemIndex),
 	});
 }
 

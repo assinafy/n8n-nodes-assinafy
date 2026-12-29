@@ -13,6 +13,7 @@ describe('template request construction', () => {
 					status: 'ready',
 					tags: ['tag_1', 'tag_2'],
 					sort: '-created_at',
+					expand: 'default_document_tags',
 				},
 			},
 			{ response: [{ id: 'template_1', name: 'NDA' }] },
@@ -29,6 +30,7 @@ describe('template request construction', () => {
 				status: 'ready',
 				tags: 'tag_1,tag_2',
 				sort: '-created_at',
+				expand: 'default_document_tags',
 				'per-page': 25,
 			},
 		});

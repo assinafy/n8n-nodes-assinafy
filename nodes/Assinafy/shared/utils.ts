@@ -59,7 +59,7 @@ export function parseBinaryResponse(
 	return { buffer, mimeType };
 }
 
-export type BinaryFormat = 'pdf' | 'png' | 'jpeg';
+export type BinaryFormat = 'pdf' | 'png' | 'jpeg' | 'webp';
 
 export function parseJsonObject(
 	ctx: IExecuteFunctions,
@@ -89,6 +89,7 @@ export function assertBinaryFormat(
 		'image/png': 'png',
 		'image/jpeg': 'jpeg',
 		'image/jpg': 'jpeg',
+		'image/webp': 'webp',
 	};
 	const declaredFormat = formatByMime[normalizedMime];
 	const detectedFormat: BinaryFormat | undefined =
@@ -98,7 +99,10 @@ export function assertBinaryFormat(
 				? 'png'
 				: buffer.byteLength >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
 					? 'jpeg'
-					: undefined;
+					: buffer.subarray(0, 4).toString('latin1') === 'RIFF' &&
+						  buffer.subarray(8, 12).toString('latin1') === 'WEBP'
+						? 'webp'
+						: undefined;
 
 	if (!detectedFormat || !allowedFormats.includes(detectedFormat)) {
 		if (declaredFormat && allowedFormats.includes(declaredFormat)) {
@@ -121,15 +125,11 @@ export function assertBinaryFormat(
 			{ itemIndex },
 		);
 	}
-	return detectedFormat === 'pdf'
-		? 'application/pdf'
-		: detectedFormat === 'png'
-			? 'image/png'
-			: 'image/jpeg';
+	return detectedFormat === 'pdf' ? 'application/pdf' : `image/${detectedFormat}`;
 }
 
 function formatList(formats: BinaryFormat[]): string {
-	const labels = formats.map((format) => (format === 'jpeg' ? 'JPEG' : format.toUpperCase()));
+	const labels = formats.map((format) => (format === 'webp' ? 'WebP' : format.toUpperCase()));
 	return labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
 }
 
@@ -165,6 +165,19 @@ export function idempotencyHeaders(
 ): IDataObject | undefined {
 	const key = ctx.getNodeParameter('idempotencyKey', itemIndex, '') as string;
 	return key ? { 'Idempotency-Key': key } : undefined;
+}
+
+/** Signer privacy options, checked by the API on estimates and fixed at creation. */
+export function signerPrivacyBody(ctx: IExecuteFunctions, itemIndex: number): IDataObject {
+	const { hide_signers, hide_signer_count } = ctx.getNodeParameter(
+		'signerPrivacy',
+		itemIndex,
+		{},
+	) as IDataObject;
+	return {
+		...(hide_signers !== undefined && { hide_signers }),
+		...(hide_signer_count !== undefined && { hide_signer_count }),
+	};
 }
 
 export type SignerRouteAuth = 'signerAccessCode' | 'workspaceCredentials';
@@ -348,6 +361,19 @@ export function validateDigitalCertificateMethod(
 			{ itemIndex },
 		);
 	}
+}
+
+/** Refuse expression results such as the string "false", which would count as true. */
+export function validateBoolean(
+	ctx: IExecuteFunctions,
+	value: unknown,
+	label: string,
+	itemIndex: number,
+): boolean {
+	if (typeof value !== 'boolean') {
+		throw new NodeOperationError(ctx.getNode(), `${label} must be a boolean`, { itemIndex });
+	}
+	return value;
 }
 
 export function assertEmail(email: string): boolean {

@@ -91,10 +91,11 @@ describe('webhook request construction', () => {
 		expect(result.json).toEqual({ subscribed: false });
 	});
 
-	it('treats a missing subscription as unsubscribed but preserves other API errors', async () => {
+	it('reports an unknown workspace and other API errors', async () => {
 		const missing = makeCtx({}, { rejectWith: { httpCode: 404 } });
-		const result = (await executeWebhook.call(missing.ctx as any, 0, 'get')) as any;
-		expect(result.json).toEqual({ subscribed: false });
+		await expect(executeWebhook.call(missing.ctx as any, 0, 'get')).rejects.toMatchObject({
+			httpCode: 404,
+		});
 
 		const failed = makeCtx({}, { rejectWith: { httpCode: 503 } });
 		await expect(executeWebhook.call(failed.ctx as any, 0, 'get')).rejects.toMatchObject({

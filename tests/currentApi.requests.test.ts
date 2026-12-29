@@ -5,6 +5,10 @@ import { executeSignerDocument } from '../nodes/Assinafy/resources/signerDocumen
 import { executeAssignment } from '../nodes/Assinafy/resources/assignment';
 import { executeDocument } from '../nodes/Assinafy/resources/document';
 import { executeWebhook } from '../nodes/Assinafy/resources/webhook';
+import { executeField } from '../nodes/Assinafy/resources/field';
+import { executeSigner } from '../nodes/Assinafy/resources/signer';
+import { executeTag } from '../nodes/Assinafy/resources/tag';
+import { executeTeam } from '../nodes/Assinafy/resources/team';
 import { executeContract } from '../nodes/Assinafy/resources/contract';
 import {
 	assinafyApiRequest,
@@ -606,13 +610,15 @@ it.each([true, false, 'false'])(
 );
 
 it.each(['createFromTemplate', 'estimateCostFromTemplate'])(
-	'includes role capacity on %s',
+	'includes role capacity and signer privacy on %s',
 	async (operation) => {
 		const { ctx, requests } = makeCtx({
 			templateId: 't',
+			signerPrivacy: { hide_signers: true, hide_signer_count: true },
 			templateSigners: { signer: [{ role_id: 'r', id: 's', sign_as: 'Witness' }] },
 		});
 		await executeDocument.call(ctx, 0, operation);
+		expect(lastAuth(requests).body).toMatchObject({ hide_signers: true, hide_signer_count: true });
 		expect(lastAuth(requests).body.signers).toEqual([
 			{
 				role_id: 'r',
@@ -638,3 +644,21 @@ it('appends document tags by name', async () => {
 		body: { tags: ['Legal'] },
 	});
 });
+
+it.each([
+	['document', executeDocument, 'upload', {}],
+	['signer', executeSigner, 'create', { fullName: 'Example' }],
+	['tag', executeTag, 'create', { name: 'Legal' }],
+	['field', executeField, 'create', { fieldType: 'text', fieldName: 'Role' }],
+	['team', executeTeam, 'create', { teamBody: '{"name":"Legal"}' }],
+	['workspace', executeWorkspace, 'create', { name: 'Example' }],
+] as const)(
+	'sends the idempotency key when creating a %s',
+	async (_name, execute, operation, params) => {
+		for (const idempotencyKey of ['Key-1', '']) {
+			const { ctx, requests } = makeCtx({ ...params, idempotencyKey });
+			await execute.call(ctx, 0, operation);
+			expect(lastAuth(requests).headers?.['Idempotency-Key']).toBe(idempotencyKey || undefined);
+		}
+	},
+);
