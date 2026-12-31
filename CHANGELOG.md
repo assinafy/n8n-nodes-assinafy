@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-31
+
+- Include usage counts when listing a document's tags.
+- Answer `401` to webhook deliveries with an invalid token or signature, so that they are not retried.
+- Discover the OAuth workspace once per execution instead of once per item.
+- Keep the HTTP status on the error when a node stops on an API failure.
+- Refuse OAuth2 credentials when listing or searching signer documents, which accept an API key or signer access code.
+- Omit an empty expiration when creating an assignment.
+- Validate an empty answer, and explain how to send numbers and booleans, in Field Definition → Validate.
+- Name downloaded page images, thumbnails and signing logos after their actual image format.
+- Build with TypeScript 6 and update the local n8n runtime to 3.7.9 and the node CLI to 1.7.5.
+- Document the location fields of activity and webhook origins, and refresh the API error descriptions.
+
 ## [1.19.0] - 2026-12-29
 
 - Hide signers from each other, and how many they are, when estimating or creating an assignment or a document from a template.

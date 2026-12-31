@@ -279,3 +279,15 @@ describe('signerDocument request construction (signer-side, no auth)', () => {
 		expect(result.json.fileName).toBe('doc_1-bundle.zip');
 	});
 });
+
+it.each(['list', 'search'])('%s refuses an OAuth credential before HTTP', async (operation) => {
+	const params = { authentication: 'oAuth2', signerId: 'sig_1' };
+	const refused = makeCtx({ ...params, authenticateWith: 'workspaceCredentials' });
+	await expect(executeSignerDocument.call(refused.ctx, 0, operation)).rejects.toThrow(
+		'not available to OAuth applications',
+	);
+	expect(refused.requests).toHaveLength(0);
+	const signer = makeCtx({ ...params, signerAccessCode: 'code' }, { response: [] });
+	await executeSignerDocument.call(signer.ctx, 0, operation);
+	expect(signer.requests.map((request) => request.auth)).toEqual([false]);
+});

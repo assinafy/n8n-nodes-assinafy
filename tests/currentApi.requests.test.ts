@@ -283,12 +283,25 @@ describe('Signer branding and certified copies', () => {
 		);
 	});
 	it.each([
-		['downloadCertifiedCopy', false, '/signers/downloads/token%2Fa', 'application/pdf'],
-		['downloadCertifiedCopy', true, '/signers/downloads/token%2Fa/pades', 'application/pdf'],
-		['downloadSigningLogo', false, '/sign/logo', 'image/jpeg'],
+		[
+			'downloadCertifiedCopy',
+			false,
+			'/signers/downloads/token%2Fa',
+			'application/pdf',
+			'certificated.pdf',
+		],
+		[
+			'downloadCertifiedCopy',
+			true,
+			'/signers/downloads/token%2Fa/pades',
+			'application/pdf',
+			'pades.pdf',
+		],
+		['downloadSigningLogo', false, '/sign/logo', 'image/jpeg', 'logo.jpg'],
+		['downloadSigningLogo', false, '/sign/logo', 'image/webp', 'logo.webp'],
 	])(
 		'%s downloads binary without following expired-link redirects',
-		async (operation, pades, path, mime) => {
+		async (operation, pades, path, mime, fileName) => {
 			const { ctx, requests } = makeCtx(
 				{
 					signerAccessCode: 'secret-code',
@@ -304,7 +317,7 @@ describe('Signer branding and certified copies', () => {
 				disableFollowRedirect: true,
 				encoding: 'arraybuffer',
 			});
-			expect(result).toMatchObject({ binary: { file: { mimeType: mime } } });
+			expect(result).toMatchObject({ json: { fileName }, binary: { file: { mimeType: mime } } });
 			expect(JSON.stringify(result)).not.toContain('token/a');
 		},
 	);

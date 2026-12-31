@@ -23,10 +23,12 @@ import {
 	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
+	binaryOutput,
 	assertBinaryFormat,
 	assertEmail,
 	cleanQs,
 	extractRequiredId,
+	imageExtension,
 	idempotencyHeaders,
 	parseBinaryResponse,
 	requireAccessCode,
@@ -722,7 +724,6 @@ async function downloadSignature(
 ): Promise<INodeExecutionData> {
 	const code = requireAccessCode(this, itemIndex);
 	const type = extractRequiredId(this, 'signatureType', 'Signature Type', itemIndex, 'signature');
-	const outputProperty = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
 	const response = (await assinafyApiRequest<unknown>(this, {
 		method: 'GET',
 		path: `/signature/${type}`,
@@ -730,18 +731,7 @@ async function downloadSignature(
 		returnBinary: true,
 		skipAuth: true,
 	})) as { body?: Buffer | ArrayBuffer; headers?: IDataObject };
-	const { buffer, mimeType: mime } = parseBinaryResponse(
-		this,
-		response,
-		'image/png',
-		'Signature download',
-		itemIndex,
-	);
-	const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'png';
-	const fileName = `${type}.${ext}`;
-	const data = await this.helpers.prepareBinaryData(buffer, fileName, mime);
-	return {
-		json: { type, fileName, mimeType: mime, size: buffer.byteLength },
-		binary: { [outputProperty]: data },
-	};
+	const file = parseBinaryResponse(this, response, 'image/png', 'Signature download', itemIndex);
+	const fileName = `${type}.${imageExtension(file.mimeType)}`;
+	return binaryOutput(this, itemIndex, { type }, fileName, file);
 }

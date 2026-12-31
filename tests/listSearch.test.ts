@@ -44,7 +44,10 @@ describe('listSearch pickers', () => {
 	);
 
 	it('rejects a picker response with an excessive page count', async () => {
-		const { ctx } = makeCtx({}, { response: [{ id: 'd1' }], headers: { 'x-pagination-page-count': '10001' } });
+		const { ctx } = makeCtx(
+			{},
+			{ response: [{ id: 'd1' }], headers: { 'x-pagination-page-count': '10001' } },
+		);
 		await expect(getDocuments.call(ctx as any)).rejects.toThrow('page safety limit');
 	});
 

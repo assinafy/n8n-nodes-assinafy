@@ -8,7 +8,7 @@ Community n8n nodes for [Assinafy](https://assinafy.com.br): documents, contract
 
 In self-hosted n8n, open **Settings → Community Nodes → Install**, enter `@assinafy/n8n-nodes-assinafy`, and restart n8n if prompted. npmjs is the primary registry; GitHub Packages is only a mirror. n8n Cloud availability depends on n8n catalog approval.
 
-Use Node.js 26.15.1 LTS for development. The package runtime minimum is Node.js 24.21.0; the local runtime is pinned to n8n 3.7.6. Assinafy requires HTTPS with TLS 1.2 or newer.
+Use Node.js 26.15.1 LTS for development. The package runtime minimum is Node.js 24.21.0; the local runtime is pinned to n8n 3.7.9. Assinafy requires HTTPS with TLS 1.2 or newer.
 
 ## Credentials
 
@@ -94,7 +94,7 @@ Use **Document → Search → Search Filters → Expand → Awaiting Certificati
 
 Activation creates or updates only this workflow's endpoint; deactivation deletes only that endpoint. A workspace supports one endpoint, or up to three on paid plans. On older environments the Trigger falls back to the single subscription.
 
-The URL always carries a credential-derived token. **Verify Signature** also enables Standard Webhooks HMAC-SHA256 verification over the exact raw body, with a five-minute timestamp window and a signing-secret cache of at most 60 seconds. Credential-bearing incoming headers are redacted. Protect the endpoint signing secret and deduplicate deliveries by `webhook-id`.
+The URL always carries a credential-derived token. **Verify Signature** also enables Standard Webhooks HMAC-SHA256 verification over the exact raw body, with a five-minute timestamp window and a signing-secret cache of at most 60 seconds. A delivery with an invalid token or signature receives `401` and starts no workflow. Credential-bearing incoming headers are redacted. Protect the endpoint signing secret and deduplicate deliveries by `webhook-id`.
 
 ## Supported operations
 

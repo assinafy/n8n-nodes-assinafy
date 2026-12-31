@@ -87,11 +87,14 @@ export async function getBaseUrl(
 	return normalizeBaseUrl(ctx, resolveCredentialBaseUrl(credentials));
 }
 
+/** Workspace discovered for an OAuth credential, kept for the current execution. */
+const discoveredAccounts = new WeakMap<AssinafyContext, string>();
+
 /** Resolve the default account (workspace) ID from credentials. Throws if missing. */
 export async function getAccountId(ctx: AssinafyContext, encodeForPath = true): Promise<string> {
 	const credentialsType = getCredentialsType(ctx);
 	const credentials = (await ctx.getCredentials(credentialsType)) as { accountId?: string };
-	let accountId = String(credentials.accountId ?? '').trim();
+	let accountId = String(credentials.accountId ?? '').trim() || (discoveredAccounts.get(ctx) ?? '');
 	if (!accountId && credentialsType === DELEGATED_CREDENTIAL_TYPE) {
 		const accounts = asArray<IDataObject>(
 			await assinafyApiRequest(ctx, { method: 'GET', path: '/accounts' }),
@@ -103,6 +106,7 @@ export async function getAccountId(ctx: AssinafyContext, encodeForPath = true): 
 			);
 		}
 		accountId = accounts[0].id.trim();
+		discoveredAccounts.set(ctx, accountId);
 	}
 	if (!accountId) {
 		throw new NodeOperationError(ctx.getNode(), 'Assinafy credentials are missing an Account ID');

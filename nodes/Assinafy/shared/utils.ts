@@ -59,6 +59,21 @@ export function parseBinaryResponse(
 	return { buffer, mimeType };
 }
 
+/** Store a downloaded file in the selected binary property, next to its metadata. */
+export async function binaryOutput(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	json: IDataObject,
+	fileName: string,
+	{ buffer, mimeType }: { buffer: Buffer; mimeType: string },
+): Promise<INodeExecutionData> {
+	const property = ctx.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
+	return {
+		json: { ...json, fileName, mimeType, size: buffer.byteLength },
+		binary: { [property]: await ctx.helpers.prepareBinaryData(buffer, fileName, mimeType) },
+	};
+}
+
 export type BinaryFormat = 'pdf' | 'png' | 'jpeg' | 'webp';
 
 export function parseJsonObject(
@@ -126,6 +141,12 @@ export function assertBinaryFormat(
 		);
 	}
 	return detectedFormat === 'pdf' ? 'application/pdf' : `image/${detectedFormat}`;
+}
+
+/** File extension for a downloaded image. */
+export function imageExtension(mimeType: string): string {
+	if (mimeType.includes('webp')) return 'webp';
+	return /jpe?g/.test(mimeType) ? 'jpg' : 'png';
 }
 
 function formatList(formats: BinaryFormat[]): string {

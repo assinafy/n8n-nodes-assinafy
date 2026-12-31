@@ -5,7 +5,12 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { assinafyApiRequest, executeListOperation } from '../shared/transport';
+import {
+	assinafyApiRequest,
+	DELEGATED_CREDENTIAL_TYPE,
+	executeListOperation,
+	getCredentialsType,
+} from '../shared/transport';
 import {
 	authenticateWithField,
 	scrolledToEndField,
@@ -14,8 +19,10 @@ import {
 	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
+	binaryOutput,
 	cleanQs,
 	extractRequiredId,
+	imageExtension,
 	normalizeTagFilter,
 	parseBinaryResponse,
 	parseStringList,
@@ -344,6 +351,13 @@ async function listDocuments(
 	search = false,
 ): Promise<INodeExecutionData[]> {
 	const { qs, skipAuth } = resolveSignerRouteAuth(this, itemIndex, 'signerAccessCode');
+	if (!skipAuth && getCredentialsType(this) === DELEGATED_CREDENTIAL_TYPE) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Signer documents are not available to OAuth applications. Use a Signer Access Code or API Key authentication.',
+			{ itemIndex },
+		);
+	}
 	const signerId = extractRequiredId(this, 'signerId', 'Signer ID', itemIndex);
 	const filters = { ...(this.getNodeParameter('filters', itemIndex, {}) as IDataObject) };
 	filters.envelope_id = this.getNodeParameter('envelopeId', itemIndex, '') as string;
@@ -403,7 +417,6 @@ async function download(this: IExecuteFunctions, itemIndex: number): Promise<INo
 		artifact === 'original'
 			? { 'signer-access-code': requireAccessCode(this, itemIndex) }
 			: undefined;
-	const outputProperty = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
 	const response = (await assinafyApiRequest<unknown>(this, {
 		method: 'GET',
 		path: `/signers/${signerId}/documents/${documentId}/download/${artifact}`,
@@ -412,14 +425,14 @@ async function download(this: IExecuteFunctions, itemIndex: number): Promise<INo
 		returnBinary: true,
 		skipAuth: true,
 	})) as { body?: Buffer | ArrayBuffer; headers?: IDataObject };
-	const { buffer, mimeType: mime } = parseBinaryResponse(
+	const file = parseBinaryResponse(
 		this,
 		response,
 		artifact === 'bundle' ? 'application/zip' : 'application/pdf',
 		'Signer document download',
 		itemIndex,
 	);
-	if (!['application/pdf', 'application/zip', 'application/octet-stream'].includes(mime)) {
+	if (!['application/pdf', 'application/zip', 'application/octet-stream'].includes(file.mimeType)) {
 		throw new NodeOperationError(
 			this.getNode(),
 			'Signer download did not return the requested file. Use Download Certified Copy for completed documents.',
@@ -427,11 +440,7 @@ async function download(this: IExecuteFunctions, itemIndex: number): Promise<INo
 		);
 	}
 	const fileName = `${documentId}-${artifact}${artifact === 'bundle' ? '.zip' : '.pdf'}`;
-	const binary = await this.helpers.prepareBinaryData(buffer, fileName, mime);
-	return {
-		json: { documentId, signerId, artifact, fileName, mimeType: mime, size: buffer.byteLength },
-		binary: { [outputProperty]: binary },
-	};
+	return binaryOutput(this, itemIndex, { documentId, signerId, artifact }, fileName, file);
 }
 
 async function signingAsset(
@@ -469,13 +478,14 @@ async function signingAsset(
 		disableFollowRedirect: download,
 	});
 	if (!download) return wrap(response);
-	const { buffer, mimeType } = parseBinaryResponse(
+	const file = parseBinaryResponse(
 		this,
 		response,
 		logo ? 'image/png' : 'application/pdf',
 		'Signing download',
 		itemIndex,
 	);
+	const { mimeType } = file;
 	if ((!logo && mimeType !== 'application/pdf') || (logo && !mimeType.startsWith('image/'))) {
 		throw new NodeOperationError(
 			this.getNode(),
@@ -484,11 +494,7 @@ async function signingAsset(
 		);
 	}
 	const fileName = logo
-		? `logo.${mimeType.includes('jpeg') ? 'jpg' : 'png'}`
+		? `logo.${imageExtension(mimeType)}`
 		: `${pades ? 'pades' : 'certificated'}.pdf`;
-	const output = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
-	return {
-		json: { fileName, mimeType, size: buffer.byteLength },
-		binary: { [output]: await this.helpers.prepareBinaryData(buffer, fileName, mimeType) },
-	};
+	return binaryOutput(this, itemIndex, {}, fileName, file);
 }

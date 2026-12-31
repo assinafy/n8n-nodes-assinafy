@@ -14,13 +14,7 @@ export function validateAssinafyBaseUrl(value: string): AssinafyBaseUrlValidatio
 		return { valid: false, error: 'Assinafy Base URL must be a valid absolute URL' };
 	}
 
-	const hostname = parsed.hostname.toLowerCase();
-	const isLoopback =
-		hostname === 'localhost' ||
-		hostname === '127.0.0.1' ||
-		hostname === '[::1]' ||
-		hostname === '::1';
-	if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopback)) {
+	if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopbackHost(parsed))) {
 		return {
 			valid: false,
 			error: 'Assinafy Base URL must use HTTPS (HTTP is allowed only for loopback hosts)',
@@ -58,4 +52,9 @@ export function resolveCredentialBaseUrl(credentials: {
 	const computed = String(credentials.baseUrl ?? '').trim();
 	if (computed && !computed.startsWith('=')) return computed;
 	return DEFAULT_BASE_URL;
+}
+
+/** Plain HTTP is accepted only for these development hosts. */
+export function isLoopbackHost({ hostname }: URL): boolean {
+	return ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 }

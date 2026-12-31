@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { NodeApiError } from 'n8n-workflow';
 import { Assinafy } from '../nodes/Assinafy/Assinafy.node';
 import * as assignment from '../nodes/Assinafy/resources/assignment';
 import * as auth from '../nodes/Assinafy/resources/auth';
@@ -138,6 +139,22 @@ describe('Assinafy top-level dispatch', () => {
 
 		await expect(new Assinafy().execute.call(context)).rejects.toThrow('request failed');
 		expect(executor).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps the HTTP status and the failing item on an API error', async () => {
+		const failure = new NodeApiError({ name: 'Assinafy' } as any, {
+			message: 'x',
+			httpCode: '404',
+		});
+		jest
+			.spyOn(document, 'executeDocument')
+			.mockResolvedValueOnce({ json: {} })
+			.mockRejectedValueOnce(failure);
+		const context = executeCtx({ resource: 'document', operations: ['get', 'get'] });
+		await expect(new Assinafy().execute.call(context)).rejects.toMatchObject({
+			httpCode: '404',
+			context: { itemIndex: 1 },
+		});
 	});
 
 	it('reports an unknown resource with the failing item index', async () => {

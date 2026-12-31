@@ -31,6 +31,7 @@ import {
 	signerAccessCodeField,
 } from '../shared/descriptions';
 import {
+	binaryOutput,
 	asArray,
 	cleanQs,
 	extractRequiredId,
@@ -667,17 +668,12 @@ async function identityReview(
 				itemIndex,
 			});
 		}
-		const outputProperty = this.getNodeParameter(
-			'binaryOutputProperty',
-			itemIndex,
-			'data',
-		) as string;
 		const response = await assinafyApiRequest<{ body?: Buffer; headers?: IDataObject }>(this, {
 			method: 'GET',
 			path: `${path}/images/${name}`,
 			returnBinary: true,
 		});
-		const { buffer, mimeType } = parseBinaryResponse(
+		const file = parseBinaryResponse(
 			this,
 			response,
 			name === 'document_pdf' ? 'application/pdf' : 'image/jpeg',
@@ -685,21 +681,15 @@ async function identityReview(
 			itemIndex,
 		);
 		const extension =
-			mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : 'jpg';
+			file.mimeType === 'application/pdf' ? 'pdf' : file.mimeType === 'image/png' ? 'png' : 'jpg';
 		const fileName = `${signerId}-${name}.${extension}`;
-		const binary = await this.helpers.prepareBinaryData(buffer, fileName, mimeType);
-		return {
-			json: {
-				documentId,
-				assignmentId,
-				signerId,
-				name,
-				fileName,
-				mimeType,
-				size: buffer.byteLength,
-			},
-			binary: { [outputProperty]: binary },
-		};
+		return binaryOutput(
+			this,
+			itemIndex,
+			{ documentId, assignmentId, signerId, name },
+			fileName,
+			file,
+		);
 	}
 	if (operation === 'decideIdentityReview') {
 		const decision = this.getNodeParameter('identityDecision', itemIndex) as string;
@@ -801,7 +791,8 @@ function buildAssignmentBody(
 		}
 		if (entry.id) ref.id = entry.id;
 		if (entry.embedded !== undefined) ref.embedded = entry.embedded;
-		if (entry.step && entry.step > 0) ref.step = entry.step;
+		const step = Number(entry.step ?? 0);
+		if (step > 0) ref.step = step;
 		if (!options.forEstimate && !ref.id) {
 			throw new NodeOperationError(
 				this.getNode(),
@@ -848,7 +839,8 @@ function buildAssignmentBody(
 		if (additional.message) body.message = additional.message;
 		if (additional.reminder !== undefined && additional.reminder !== '')
 			body.reminder = additional.reminder;
-		if (additional.expires_at !== undefined) body.expires_at = additional.expires_at;
+		if (additional.expires_at !== undefined && additional.expires_at !== '')
+			body.expires_at = additional.expires_at;
 		if (Array.isArray(additional.copy_receivers) && additional.copy_receivers.length > 0) {
 			body.copy_receiver_ids = additional.copy_receivers;
 		}

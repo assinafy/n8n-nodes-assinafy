@@ -14,6 +14,7 @@ import {
 	signerResourceLocator,
 } from '../shared/descriptions';
 import {
+	binaryOutput,
 	cleanQs,
 	extractRequiredId,
 	idempotencyHeaders,
@@ -205,7 +206,7 @@ export async function executeEnvelope(
 			path: `${path}/download/${artifact}`,
 			returnBinary: true,
 		});
-		const { buffer, mimeType } = parseBinaryResponse(
+		const file = parseBinaryResponse(
 			this,
 			response,
 			'application/zip',
@@ -213,11 +214,7 @@ export async function executeEnvelope(
 			itemIndex,
 		);
 		const fileName = `${envelopeId}-${artifact}.zip`;
-		const output = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
-		return {
-			json: { envelopeId, fileName, mimeType, size: buffer.byteLength },
-			binary: { [output]: await this.helpers.prepareBinaryData(buffer, fileName, mimeType) },
-		};
+		return binaryOutput(this, itemIndex, { envelopeId }, fileName, file);
 	}
 	if (['create', 'estimateCost', 'addDocument', 'update'].includes(operation)) {
 		const body = parseJsonObject(

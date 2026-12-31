@@ -1,6 +1,6 @@
 {
 	"name": "@assinafy/n8n-nodes-assinafy",
-	"version": "1.19.0",
+	"version": "1.20.0",
 	"description": "n8n community nodes for the Assinafy electronic-signature API (documents, contracts, signers, assignments, templates, tags, webhooks).",
 	"license": "MIT",
 	"homepage": "https://www.assinafy.com.br",
@@ -70,7 +70,7 @@
 		]
 	},
 	"devDependencies": {
-		"@n8n/node-cli": "1.7.4",
+		"@n8n/node-cli": "1.7.5",
 		"@types/jest": "^30.0.0",
 		"eslint": "10.17.0",
 		"ignore": "7.0.18",
@@ -78,7 +78,7 @@
 		"n8n-workflow": "3.7.3",
 		"prettier": "3.10.3",
 		"ts-jest": "^29.4.12",
-		"typescript": "5.9.3"
+		"typescript": "6.0.3"
 	},
 	"peerDependencies": {
 		"n8n-workflow": "*"

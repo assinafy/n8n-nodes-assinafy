@@ -6,6 +6,7 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
+import { isLoopbackHost } from '../shared/baseUrl';
 import {
 	assinafyApiRequest,
 	DELEGATED_CREDENTIAL_TYPE,
@@ -577,14 +578,8 @@ export function normalizeWebhookUrl(value: unknown, allowLegacyHttp = false): st
 	}
 	try {
 		const parsed = new URL(url);
-		const hostname = parsed.hostname.toLowerCase();
-		const isLoopback =
-			hostname === 'localhost' ||
-			hostname === '127.0.0.1' ||
-			hostname === '[::1]' ||
-			hostname === '::1';
 		return (parsed.protocol === 'https:' ||
-			(parsed.protocol === 'http:' && (isLoopback || allowLegacyHttp))) &&
+			(parsed.protocol === 'http:' && (isLoopbackHost(parsed) || allowLegacyHttp))) &&
 			parsed.hostname &&
 			!parsed.username &&
 			!parsed.password &&

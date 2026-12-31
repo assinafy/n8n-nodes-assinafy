@@ -725,3 +725,13 @@ it('sends an idempotency key only when creating', async () => {
 	expect(lastAuth(requests).headers).not.toHaveProperty('Idempotency-Key');
 	expect(lastAuth(requests).body).not.toHaveProperty('require_signature_image');
 });
+
+it('omits an empty expiration and sends a step expression as a number', async () => {
+	const { ctx, requests } = makeCtx({
+		documentId: 'doc',
+		signers: { signer: [{ id: 's', step: '1' }] },
+		additionalFields: { expires_at: '' },
+	});
+	await executeAssignment.call(ctx, 0, 'create');
+	expect(lastAuth(requests).body).toEqual({ method: 'virtual', signers: [{ id: 's', step: 1 }] });
+});

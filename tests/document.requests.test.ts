@@ -597,7 +597,17 @@ describe('document request construction', () => {
 		);
 		const result = (await executeDocument.call(ctx as any, 0, 'listTags')) as any[];
 		expect(lastAuth(requests).url).toBe(`${BASE}/accounts/acc_123/documents/doc_123/tags`);
+		expect(lastAuth(requests).qs).toBeUndefined();
 		expect(result[0].json.name).toBe('Legal');
+	});
+
+	it('requests tag usage details for a document', async () => {
+		const { ctx, requests } = makeCtx(
+			{ documentId: 'doc_123', expandTagUsage: ['in_use', 'documents_count'] },
+			{ response: [] },
+		);
+		await executeDocument.call(ctx as any, 0, 'listTags');
+		expect(lastAuth(requests).qs).toEqual({ expand: 'in_use,documents_count' });
 	});
 
 	it('replaces document tags', async () => {
@@ -671,4 +681,17 @@ it('searches documents by method and tags', async () => {
 	);
 	await executeDocument.call(ctx, 0, 'search');
 	expect(lastAuth(requests).qs).toEqual({ method: 'collect', tags: 't1,t2', 'per-page': 5 });
+});
+
+it.each([
+	['downloadThumbnail', 'image/png', 'doc-thumbnail.png'],
+	['downloadPage', 'image/jpeg', 'doc-page-p1.jpg'],
+])('%s names an %s file after its format', async (operation, mime, fileName) => {
+	const { ctx } = makeCtx(
+		{ documentId: 'doc', pageId: 'p1' },
+		{ headers: { 'content-type': mime } },
+	);
+	await expect(executeDocument.call(ctx, 0, operation)).resolves.toMatchObject({
+		json: { fileName, mimeType: mime },
+	});
 });

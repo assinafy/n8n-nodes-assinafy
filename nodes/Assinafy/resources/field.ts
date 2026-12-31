@@ -201,9 +201,8 @@ export const fieldDescription: INodeProperties[] = [
 		name: 'validateValue',
 		type: 'string',
 		default: '',
-		required: true,
 		description:
-			'Value to validate against the field definition. Request body: { "value": "..." }. Response: { type, success, error_message }.',
+			'Value to validate against the field definition. Leave empty to check an empty answer. Use an expression to send a number or a boolean, such as {{ true }} for a checkbox.',
 		displayOptions: { show: showOnly(['validate']) },
 	},
 

@@ -126,6 +126,21 @@ export const tagResourceLocator: INodeProperties = {
 	],
 };
 
+export const tagExpandField: INodeProperties = {
+	displayName: 'Expand',
+	name: 'expand',
+	type: 'multiOptions',
+	default: [],
+	description:
+		'Usage details to include. In a workspace with teams, some need access to every team.',
+	options: [
+		{ name: 'Default for Templates Count', value: 'default_for_templates_count' },
+		{ name: 'Documents Count', value: 'documents_count' },
+		{ name: 'In Use', value: 'in_use' },
+		{ name: 'Templates Count', value: 'templates_count' },
+	],
+};
+
 export const templateResourceLocator: INodeProperties = {
 	displayName: 'Template',
 	name: 'templateId',

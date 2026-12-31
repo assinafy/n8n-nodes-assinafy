@@ -58,8 +58,12 @@ function webhookCtx(opts: {
 	const nodeUrl = `https://n8n.example.com/webhook/${opts.path ?? `path-${++webhookPath}`}`;
 	const ownUrl = new URL(nodeUrl);
 	ownUrl.searchParams.set('assinafy-token', webhookToken(secret || API_KEY));
+	const response = { status: jest.fn(), json: jest.fn() };
+	response.status.mockReturnValue(response);
 	return {
+		response,
 		getRequestObject: () => ({ rawBody: raw }),
+		getResponseObject: () => response,
 		getQueryData: () => ({
 			'assinafy-token': opts.token ?? webhookToken(secret || API_KEY),
 		}),
@@ -85,6 +89,15 @@ function webhookCtx(opts: {
 			},
 		},
 	} as any;
+}
+
+/** A refused delivery answers 401, which Assinafy does not retry, and starts no workflow. */
+async function expectRefused(ctx: any, message: string) {
+	await expect(new AssinafyTrigger().webhook.call(ctx)).resolves.toEqual({
+		noWebhookResponse: true,
+	});
+	expect(ctx.response.status).toHaveBeenCalledWith(401);
+	expect(ctx.response.json).toHaveBeenCalledWith({ message: expect.stringContaining(message) });
 }
 
 describe('verifyStandardWebhook()', () => {
@@ -128,24 +141,24 @@ describe('AssinafyTrigger webhook()', () => {
 	});
 
 	it.each(['', 'invalid-token'])('rejects a missing or invalid URL token: %s', async (token) => {
-		await expect(node.webhook.call(webhookCtx({ verify: false, body, token }))).rejects.toThrow(
+		await expectRefused(
+			webhookCtx({ verify: false, body, token }),
 			'Invalid Assinafy webhook token',
 		);
 	});
 
 	it('does not fetch a signing secret when the URL token is invalid', async () => {
 		const calls: any[] = [];
-		await expect(
-			node.webhook.call(
-				webhookCtx({
-					verify: true,
-					body,
-					headers: signedHeaders(raw),
-					token: 'invalid-token',
-					calls,
-				}),
-			),
-		).rejects.toThrow('Invalid Assinafy webhook token');
+		await expectRefused(
+			webhookCtx({
+				verify: true,
+				body,
+				headers: signedHeaders(raw),
+				token: 'invalid-token',
+				calls,
+			}),
+			'Invalid Assinafy webhook token',
+		);
 		expect(calls).toHaveLength(0);
 	});
 
@@ -191,17 +204,14 @@ describe('AssinafyTrigger webhook()', () => {
 	});
 
 	it('rejects a signature computed over different bytes', async () => {
-		await expect(
-			node.webhook.call(
-				webhookCtx({ verify: true, body, rawBody: raw, headers: signedHeaders(`${raw} `) }),
-			),
-		).rejects.toThrow('Invalid Assinafy webhook signature');
+		await expectRefused(
+			webhookCtx({ verify: true, body, rawBody: raw, headers: signedHeaders(`${raw} `) }),
+			'Invalid Assinafy webhook signature',
+		);
 	});
 
 	it('rejects when the signature headers are missing', async () => {
-		await expect(node.webhook.call(webhookCtx({ verify: true, body }))).rejects.toThrow(
-			'Missing webhook signature headers',
-		);
+		await expectRefused(webhookCtx({ verify: true, body }), 'Missing webhook signature headers');
 	});
 
 	it('fails closed when the raw body is unavailable', async () => {
@@ -292,9 +302,7 @@ describe('AssinafyTrigger webhook()', () => {
 			expect(calls).toHaveLength(2);
 
 			jest.setSystemTime(startedAt + 60_000);
-			await expect(node.webhook.call(delivery(oldHeaders()))).rejects.toThrow(
-				'Invalid Assinafy webhook signature',
-			);
+			await expectRefused(delivery(oldHeaders()), 'Invalid Assinafy webhook signature');
 			expect(calls).toHaveLength(4);
 
 			const result = await node.webhook.call(delivery(signedHeaders(raw)));
@@ -313,9 +321,7 @@ describe('AssinafyTrigger webhook()', () => {
 			webhookCtx({ verify: true, body, rawBody: raw, headers, calls, path: 'stale' });
 		await node.webhook.call(ctx(signedHeaders(raw)));
 		const stale = String(Number(now()) - 600);
-		await expect(node.webhook.call(ctx(signedHeaders(raw, stale)))).rejects.toThrow(
-			'outside the accepted window',
-		);
+		await expectRefused(ctx(signedHeaders(raw, stale)), 'outside the accepted window');
 		expect(calls).toHaveLength(2);
 	});
 

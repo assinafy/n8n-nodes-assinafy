@@ -28,16 +28,19 @@ import {
 	verificationMethodField,
 	searchField,
 	sortField,
+	tagExpandField,
 	tagResourceLocator,
 	signerPrivacyField,
 	templateResourceLocator,
 } from '../shared/descriptions';
 import {
+	binaryOutput,
 	asArray,
 	assertBinaryFormat,
 	assertEmail,
 	cleanQs,
 	extractRequiredId,
+	imageExtension,
 	idempotencyHeaders,
 	normalizeTagFilter,
 	parseBinaryResponse,
@@ -418,7 +421,8 @@ export const documentDescription: INodeProperties[] = [
 						name: 'name',
 						type: 'string',
 						default: '',
-						description: 'Full name for a signer created from Email. Ignored for Estimate Cost.',
+						description:
+							'Full name, required by the API when Signer ID is empty. Ignored for Estimate Cost.',
 					},
 					notificationMethodsField,
 					signAsField,
@@ -538,6 +542,11 @@ export const documentDescription: INodeProperties[] = [
 			{ name: 'Envelope ID', value: 'envelope_id' },
 		],
 		displayOptions: { show: showOnly(['get']) },
+	},
+	{
+		...tagExpandField,
+		name: 'expandTagUsage',
+		displayOptions: { show: showOnly(['listTags']) },
 	},
 	// --- verify ---
 	{
@@ -913,7 +922,6 @@ async function downloadArtifact(
 	kind: 'artifact' | 'thumbnail' | 'page',
 ): Promise<INodeExecutionData> {
 	const documentId = extractDocumentId.call(this, itemIndex);
-	const outputProperty = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
 
 	let path: string;
 	let suggestedFileName: string;
@@ -929,12 +937,12 @@ async function downloadArtifact(
 		}
 	} else if (kind === 'thumbnail') {
 		path = `/documents/${documentId}/thumbnail`;
-		suggestedFileName = `${documentId}-thumbnail.jpg`;
+		suggestedFileName = `${documentId}-thumbnail`;
 		mimeType = 'image/jpeg';
 	} else {
 		const pageId = extractRequiredId(this, 'pageId', 'Page ID', itemIndex);
 		path = `/documents/${documentId}/pages/${pageId}/download`;
-		suggestedFileName = `${documentId}-page-${pageId}.jpg`;
+		suggestedFileName = `${documentId}-page-${pageId}`;
 		mimeType = 'image/jpeg';
 	}
 
@@ -948,15 +956,9 @@ async function downloadArtifact(
 		returnBinary: true,
 	})) as { body?: Buffer | ArrayBuffer; headers?: IDataObject };
 
-	const parsed = parseBinaryResponse(this, response, mimeType, 'Document download', itemIndex);
-	const { buffer } = parsed;
-	mimeType = parsed.mimeType;
-
-	const binary = await this.helpers.prepareBinaryData(buffer, suggestedFileName, mimeType);
-	return {
-		json: { documentId, fileName: suggestedFileName, mimeType, size: buffer.byteLength },
-		binary: { [outputProperty]: binary },
-	};
+	const file = parseBinaryResponse(this, response, mimeType, 'Document download', itemIndex);
+	if (kind !== 'artifact') suggestedFileName += `.${imageExtension(file.mimeType)}`;
+	return binaryOutput(this, itemIndex, { documentId }, suggestedFileName, file);
 }
 
 async function getActivities(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
@@ -1275,9 +1277,11 @@ async function listDocumentTags(
 ): Promise<INodeExecutionData[]> {
 	const accountId = await getAccountId(this);
 	const documentId = extractDocumentId.call(this, itemIndex);
+	const expand = parseStringList(this.getNodeParameter('expandTagUsage', itemIndex, []));
 	const response = await assinafyApiRequest<IDataObject[]>(this, {
 		method: 'GET',
 		path: `/accounts/${accountId}/documents/${documentId}/tags`,
+		qs: cleanQs({ expand: expand.join(',') }),
 	});
 	const tags = asArray<IDataObject>(response);
 	return tags.map((tag) => ({ json: tag }));

@@ -8,7 +8,7 @@ Nós comunitários do n8n para a [Assinafy](https://assinafy.com.br): documentos
 
 No n8n em infraestrutura própria, abra **Settings → Community Nodes → Install**, informe `@assinafy/n8n-nodes-assinafy` e reinicie o n8n se solicitado. O npmjs é o registro principal; o GitHub Packages é apenas um espelho. A disponibilidade no n8n Cloud depende da aprovação no catálogo do n8n.
 
-Use Node.js 26.15.1 LTS no desenvolvimento. A versão mínima de execução do pacote é Node.js 24.21.0; o ambiente local usa n8n 3.7.6. A Assinafy exige HTTPS com TLS 1.2 ou mais recente.
+Use Node.js 26.15.1 LTS no desenvolvimento. A versão mínima de execução do pacote é Node.js 24.21.0; o ambiente local usa n8n 3.7.9. A Assinafy exige HTTPS com TLS 1.2 ou mais recente.
 
 ## Credenciais
 
@@ -98,7 +98,7 @@ Em **Document → Search → Search Filters → Expand → Awaiting Certificatio
 
 A ativação cria ou atualiza somente o endpoint deste workflow; a desativação remove somente esse endpoint. Uma conta comporta um endpoint, ou até três em planos pagos. Em ambientes antigos, o Trigger usa a assinatura única.
 
-A URL sempre contém um token derivado da credencial. **Verify Signature** também habilita a validação HMAC-SHA256 do Standard Webhooks sobre o corpo bruto exato, com janela de cinco minutos e cache do segredo de no máximo 60 segundos. Cabeçalhos com credenciais são ocultados. Proteja o segredo do endpoint e elimine duplicidades por `webhook-id`.
+A URL sempre contém um token derivado da credencial. **Verify Signature** também habilita a validação HMAC-SHA256 do Standard Webhooks sobre o corpo bruto exato, com janela de cinco minutos e cache do segredo de no máximo 60 segundos. Uma entrega com token ou assinatura inválida recebe `401` e não inicia o workflow. Cabeçalhos com credenciais são ocultados. Proteja o segredo do endpoint e elimine duplicidades por `webhook-id`.
 
 ## Operações disponíveis
 

@@ -19,10 +19,12 @@ import {
 	workspaceIdField,
 } from '../shared/descriptions';
 import {
+	binaryOutput,
 	asArray,
 	assertBinaryFormat,
 	cleanQs,
 	extractRequiredId,
+	imageExtension,
 	idempotencyHeaders,
 	normalizeHexColor,
 	parseBinaryResponse,
@@ -396,7 +398,7 @@ export const workspaceDescription: INodeProperties[] = [
 		type: 'string',
 		default: 'data',
 		required: true,
-		description: 'Name of the binary property holding the logo image (PNG or JPEG)',
+		description: 'Name of the binary property holding the logo image (PNG, JPEG or WebP)',
 		displayOptions: { show: showOnly(['uploadLogo']) },
 	},
 	{
@@ -728,7 +730,7 @@ async function uploadLogo(this: IExecuteFunctions, itemIndex: number): Promise<I
 	form.append(
 		'file',
 		new Blob([view], { type: mimeType }),
-		binary.fileName || `logo.${logoExtension(mimeType)}`,
+		binary.fileName || `logo.${imageExtension(mimeType)}`,
 	);
 	return assinafyApiRequest<IDataObject>(this, {
 		method: 'POST',
@@ -742,32 +744,21 @@ async function downloadLogo(
 	itemIndex: number,
 ): Promise<INodeExecutionData> {
 	const id = extractWorkspaceId.call(this, itemIndex);
-	const outputProperty = this.getNodeParameter('binaryOutputProperty', itemIndex, 'data') as string;
 	const response = (await assinafyApiRequest<unknown>(this, {
 		method: 'GET',
 		path: `/accounts/${id}/logo`,
 		returnBinary: true,
 	})) as { body?: Buffer | ArrayBuffer; headers?: IDataObject };
 
-	const { buffer, mimeType } = parseBinaryResponse(
+	const file = parseBinaryResponse(
 		this,
 		response,
 		'image/png',
 		'Workspace logo download',
 		itemIndex,
 	);
-	const fileName = `${id}-logo.${logoExtension(mimeType)}`;
-
-	const binary = await this.helpers.prepareBinaryData(buffer, fileName, mimeType);
-	return {
-		json: { workspaceId: id, fileName, mimeType, size: buffer.byteLength },
-		binary: { [outputProperty]: binary },
-	};
-}
-
-function logoExtension(mimeType: string): string {
-	if (mimeType.includes('webp')) return 'webp';
-	return /jpe?g/.test(mimeType) ? 'jpg' : 'png';
+	const fileName = `${id}-logo.${imageExtension(file.mimeType)}`;
+	return binaryOutput(this, itemIndex, { workspaceId: id }, fileName, file);
 }
 
 async function deleteLogo(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {

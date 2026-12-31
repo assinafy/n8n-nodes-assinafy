@@ -73,6 +73,8 @@ describe('OAuth connection and protocol', () => {
 		);
 		await expect(getAccountId(ctx)).resolves.toBe('example-account');
 		expect(lastAuth(requests).url).toBe('https://api.assinafy.com.br/v1/accounts');
+		await expect(getAccountId(ctx)).resolves.toBe('example-account');
+		expect(requests).toHaveLength(1);
 	});
 
 	it.each(

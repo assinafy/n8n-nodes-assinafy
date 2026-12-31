@@ -198,7 +198,7 @@ export class AssinafyTrigger implements INodeType {
 			typeof token !== 'string' ||
 			!safeEqual(createWebhookToken(credentials, this), token.trim())
 		) {
-			throw new NodeOperationError(this.getNode(), 'Invalid Assinafy webhook token');
+			return rejectDelivery(this, 'Invalid Assinafy webhook token');
 		}
 
 		if (this.getNodeParameter('verifySignature', false) as boolean) {
@@ -229,7 +229,7 @@ export class AssinafyTrigger implements INodeType {
 					});
 				}
 			}
-			if (failure) throw new NodeOperationError(this.getNode(), failure);
+			if (failure) return rejectDelivery(this, failure);
 		}
 
 		const eventType = (body.event ?? body.type) as string | undefined;
@@ -247,6 +247,12 @@ export class AssinafyTrigger implements INodeType {
 			],
 		};
 	}
+}
+
+/** Refuse a delivery with 401: a thrown error answers 500, which Assinafy retries. */
+function rejectDelivery(ctx: IWebhookFunctions, message: string): IWebhookResponseData {
+	ctx.getResponseObject().status(401).json({ message });
+	return { noWebhookResponse: true };
 }
 
 async function getSubscriptionConfig(ctx: IHookFunctions): Promise<{

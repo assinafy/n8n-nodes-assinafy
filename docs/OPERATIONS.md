@@ -952,6 +952,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       ]
     },
     "regex": {
+      "description": "A pattern, which must compile whatever the type. Only the values of `text`, `personName` and `companyName` fields are checked against it; with one, a value over 10,000 characters is not valid.",
       "type": [
         "string",
         "null"
@@ -3109,7 +3110,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       ]
     },
     "will_retry": {
-      "description": "Whether another attempt follows this one. `false` on a delivered entry and on the last attempt of a failed one.",
+      "description": "Whether another attempt follows this one. `false` on a delivered entry and on the last attempt of a failed one. It can stay `true` on the last entry when an attempt could not be prepared on our side: that one counts, but leaves no entry.",
       "type": "boolean"
     },
     "duration_ms": {
@@ -3134,7 +3135,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       ]
     },
     "error": {
-      "description": "Delivery error message, if any.",
+      "description": "Delivery error message, if any. For an owner of the workspace it can quote the endpoint's response.",
       "type": [
         "string",
         "null"
@@ -3147,6 +3148,47 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    }
+  },
+  "type": "object"
+}
+```
+
+#### Schema: RequestLocation
+
+```json
+{
+  "description": "Where the address is, when known: any of the keys below.",
+  "properties": {
+    "city": {
+      "type": "string"
+    },
+    "region": {
+      "type": "string"
+    },
+    "region_code": {
+      "type": "string"
+    },
+    "postal_code": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "continent": {
+      "type": "string"
+    },
+    "latitude": {
+      "type": "string"
+    },
+    "longitude": {
+      "type": "string"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "metro_code": {
+      "type": "string"
     }
   },
   "type": "object"
@@ -3197,10 +3239,20 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
       "description": "Where the action came from, when it was triggered by a request.",
       "properties": {
         "ip": {
-          "type": "string"
+          "description": "`null` when the request carried no client address.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "$ref": "#/components/schemas/RequestLocation"
         },
         "user-agent": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": [
@@ -3561,40 +3613,7 @@ The following OpenAPI schemas define complete payloads, nested fields, required 
           ]
         },
         "location": {
-          "description": "Where the address is, when known: any of the keys below.",
-          "properties": {
-            "city": {
-              "type": "string"
-            },
-            "region": {
-              "type": "string"
-            },
-            "region_code": {
-              "type": "string"
-            },
-            "postal_code": {
-              "type": "string"
-            },
-            "country": {
-              "type": "string"
-            },
-            "continent": {
-              "type": "string"
-            },
-            "latitude": {
-              "type": "string"
-            },
-            "longitude": {
-              "type": "string"
-            },
-            "timezone": {
-              "type": "string"
-            },
-            "metro_code": {
-              "type": "string"
-            }
-          },
-          "type": "object"
+          "$ref": "#/components/schemas/RequestLocation"
         },
         "user-agent": {
           "type": "string"
@@ -5364,7 +5383,7 @@ Creates a document from a template, mapping entries to its Signer and CopyReceiv
   - Sign As (`sign_as`) — optional [capacity](#scheduled-sends-and-signer-delivery) for this signer. Copy receivers ignore it.
   - Signer ID — string — optional — existing signer ID. Supply this or Email. When present, ID wins and inline contact fields are omitted; it does not update the existing signer.
   - Email — string — required when Signer ID is absent — email for a new or reusable signer (`email`).
-  - Full Name — string — optional — name for inline signer resolution (`name`, not `full_name`).
+  - Full Name — string — required when Signer ID is empty — name for inline signer resolution (`name`, not `full_name`). The API checks it.
   - WhatsApp Phone Number — string — optional — inline signer contact (`whatsapp_phone_number`).
   - Verification Method — options — optional — `Email`, `Whatsapp`, `DigitalCertificate`, or `IdDocumentFaceMatchBasic` (default `Email`).
   - Notification Methods — multiOptions — optional — `Email` or `Whatsapp` (default empty, so the API infers a channel). The API requires one compatible method for a Signer role; CopyReceiver role settings are ignored.
@@ -5612,6 +5631,7 @@ Lists the tags currently attached to a document. Returns one output item per tag
 **Node parameters:**
 
 - Document ID — resourceLocator — required — the document.
+- Expand (`expandTagUsage`) — multiOptions — optional — any of `in_use` (boolean), `documents_count`, `templates_count` and `default_for_templates_count` (integers), sent comma-separated as `expand`. Each selected property is added to every tag. In a workspace with teams, `in_use` and `documents_count` return 403 to a member who does not see every team.
 
 **Example response:**
 
@@ -7765,7 +7785,7 @@ Validates a single value against a field definition. **Authenticate With** selec
 - Field ID — string — required — ID of the field definition to validate against.
 - Authenticate With — options — `workspaceCredentials` (default) or `signerAccessCode`.
 - Signer Access Code — string (password) — required when Authenticate With is Signer Access Code.
-- Value — string — required — Value to validate against the field definition.
+- Value — string — optional — Value to validate; empty text checks an empty answer. An expression keeps its type, so `{{ true }}` sends a boolean: a `checkbox` takes only `true`, `false` or `null`.
 
 **Example request:**
 
@@ -8474,7 +8494,7 @@ These eight events use the complete common envelope above. The `payload` schemas
 
 #### Assinafy Trigger
 
-The **Assinafy Trigger** registers an HTTPS delivery URL carrying a mandatory `assinafy-token` query parameter. Loopback HTTP is permitted only with a local API fixture; production requires a public HTTPS destination. The token is derived from the credential Webhook Secret, or from the API key when the Webhook Secret is empty; users do not enter it manually. Incoming requests without the matching token are rejected before workflow output is created.
+The **Assinafy Trigger** registers an HTTPS delivery URL carrying a mandatory `assinafy-token` query parameter. Loopback HTTP is permitted only with a local API fixture; production requires a public HTTPS destination. The token is derived from the credential Webhook Secret, or from the API key when the Webhook Secret is empty; users do not enter it manually. Incoming requests without the matching token are answered `401 {"message": "..."}` and start no workflow. Assinafy does not retry a `401`.
 
 On activation the trigger creates a webhook endpoint named `n8n Assinafy Trigger` for its secured URL, or updates the endpoint already registered for that URL. It counts toward the plan's endpoint limit; a full workspace returns `403`. On deactivation it deletes the endpoint registered for its URL and leaves every other endpoint untouched. **Verify Signature** creates the endpoint with `signing_enabled: true`.
 
@@ -8497,13 +8517,13 @@ After token authentication, the trigger emits one n8n item and does not reshape 
 
 Activation resumes a matching held endpoint or legacy subscription by updating `is_active: true`; other endpoints remain unchanged.
 
-The trigger resolves `event` from `body.event` (or `body.type`), redacts authentication, cookie, token, secret, API-key, and signature headers, and preserves the parsed `body`. With **Verify Signature**, it verifies the Standard Webhooks signature over the raw request body with the endpoint signing secret and rejects deliveries with missing headers, a timestamp more than five minutes away, an unavailable raw body, or no matching signature. The secret is read from **Get Endpoint Signing Secret** on the first signed delivery and cached for up to 60 seconds per n8n process. It is fetched again when the cache expires or a signature mismatches. Old-key signatures may pass until the cached entry expires; a valid new-key delivery refreshes it sooner. Rotation does not require workflow reactivation, but is not immediate receiver-side revocation.
+The trigger resolves `event` from `body.event` (or `body.type`), redacts authentication, cookie, token, secret, API-key, and signature headers, and preserves the parsed `body`. With **Verify Signature**, it verifies the Standard Webhooks signature over the raw request body with the endpoint signing secret and rejects deliveries with missing headers, a timestamp more than five minutes away, or no matching signature with `401`. An unavailable raw body or a signing secret that cannot be read is a workflow error (`500`), which Assinafy retries. The secret is read from **Get Endpoint Signing Secret** on the first signed delivery and cached for up to 60 seconds per n8n process. It is fetched again when the cache expires or a signature mismatches. Old-key signatures may pass until the cached entry expires; a valid new-key delivery refreshes it sooner. Rotation does not require workflow reactivation, but is not immediate receiver-side revocation.
 
 ---
 
 ### Signer Document (signer-side)
 
-Get Current, Download, Sign Multiple and Decline Multiple require the per-signer access code as the `signer-access-code` query parameter and never send the API key or OAuth token. List and Search accept either credential, chosen explicitly with **Authenticate With**: **Signer Access Code** (default) sends only the code and rejects a blank one; **Workspace Credentials** sends the selected Assinafy credential, and the signer must belong to that workspace. Download requires a pending document. Use Download Certified Copy with a link token after certification.
+Get Current, Download, Sign Multiple and Decline Multiple require the per-signer access code as the `signer-access-code` query parameter and never send the API key or OAuth token. List and Search accept a code or an API key, never an OAuth credential, chosen explicitly with **Authenticate With**: **Signer Access Code** (default) sends only the code and rejects a blank one; **Workspace Credentials** sends the selected Assinafy credential, and the signer must belong to that workspace. Download requires a pending document. Use Download Certified Copy with a link token after certification.
 
 #### Signer reads the document tied to the active access code
 
@@ -11955,7 +11975,7 @@ Reminds a signer of the whole envelope at once: one message, the envelope's invi
 }
 ```
 
-**HTTP 400:** The signer has nothing left to sign in the envelope: every document of theirs is signed, closed or past its deadline; the signer was reminded less than 2 minutes ago, or is being reminded now, or the workspace already reminded them 10 times in the 24 hours since the first of those reminders (one that may have gone out counts; the signer asking for their link again doesn't; a reminder through any document of the envelope counts); or the account lacks credits for the reminder.
+**HTTP 400:** The signer has nothing left to sign in the envelope: every document of theirs is signed, closed or past its deadline; their identity check was declined or abandoned (they need a new signature request); the signer was reminded less than 2 minutes ago, or is being reminded now, or the workspace already reminded them 10 times in the 24 hours since the first of those reminders (one that may have gone out counts; the signer asking for their link again doesn't; a reminder through any document of the envelope counts); or the account lacks credits for the reminder.
 
 ```json
 {
@@ -13653,7 +13673,7 @@ Mint a single-use embed URL for a signer created with `embedded: true`. Load the
 }
 ```
 
-**HTTP 429:** More than 30 sessions for this signer in the last hour.
+**HTTP 429:** More than 30 sessions for this signer of the assignment in an hour, or too many API requests. Wait the `Retry-After` seconds.
 
 ```json
 {
@@ -14578,7 +14598,7 @@ The brand of the workspace that sent the document: its name, its colors (`primar
 }
 ```
 
-**HTTP 400:** With a signer access code: the signer's step has not started yet (sequential signing).
+**HTTP 400:** The signer's step has not started yet (sequential signing).
 
 ```json
 {
@@ -14606,7 +14626,7 @@ The brand of the workspace that sent the document: its name, its colors (`primar
 }
 ```
 
-**HTTP 401:** Missing or invalid credentials.
+**HTTP 401:** The access code is missing or unknown.
 
 ```json
 {
@@ -14683,7 +14703,7 @@ The logo image of the workspace that sent the document. Available before verific
 }
 ```
 
-**HTTP 400:** With a signer access code: the signer's step has not started yet (sequential signing).
+**HTTP 400:** The signer's step has not started yet (sequential signing).
 
 ```json
 {
@@ -14711,7 +14731,7 @@ The logo image of the workspace that sent the document. Available before verific
 }
 ```
 
-**HTTP 401:** Missing or invalid credentials.
+**HTTP 401:** The access code is missing or unknown.
 
 ```json
 {

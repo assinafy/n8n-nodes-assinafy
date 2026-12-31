@@ -151,3 +151,9 @@ it('preserves choice labels and display when creating and updating fields', asyn
 	await executeField.call(ctx, 0, 'update');
 	expect(lastAuth(requests).body).toEqual(values);
 });
+
+it.each([true, false, 0, '', null])('validates %p with its own type', async (value) => {
+	const { ctx, requests } = makeCtx({ fieldId: 'f', validateValue: value });
+	await executeField.call(ctx, 0, 'validate');
+	expect(lastAuth(requests).body).toEqual({ value });
+});
